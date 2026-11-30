@@ -13,7 +13,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 PUBLIC = os.path.join(ROOT, "public")
 CACHE = os.path.join(ROOT, ".cache", "stocks.json")
 SITE_DEFAULT = "https://stockcoaster.sectools.tw/"
-SECTOOLS = "https://sectools.tw/?utm_source=stockcoaster&utm_medium=referral"
+SECTOOLS = "https://sectools.tw/tools?utm_source=stockcoaster&utm_medium=referral"
 CODE_RE = re.compile(r"^(\d{4}|00\d{2,4}[A-Z]?)$")
 
 KNOWN = {

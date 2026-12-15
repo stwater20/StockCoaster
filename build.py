@@ -5,6 +5,7 @@
 """
 import argparse
 import datetime
+import html
 import json
 import os
 import re
@@ -24,6 +25,25 @@ def version():
         return subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], text=True).strip()
     except Exception:  # noqa: BLE001
         return str(int(time.time()))
+
+
+def write_legacy_links(out, site, stocks, extras):
+    """舊版首頁預覽 2330 時曾把相對連結解析到 /2330/ 底下。僅替已知目的地產生跳轉。"""
+    links = [f"{code}/" for code in seo.POPULAR if code in stocks]
+    links.extend(path for path in extras if path.count("/") == 1 or path.startswith(("ride/", "theme/")))
+    for path in links:
+        directory = os.path.join(out, "2330", path)
+        os.makedirs(directory, exist_ok=True)
+        target = html.escape(seo.app_root(site) + path)
+        canonical = html.escape(site + path)
+        with open(os.path.join(directory, "index.html"), "w", encoding="utf-8") as f:
+            f.write(f"""<!doctype html><html lang="zh-Hant"><meta charset="utf-8">
+<title>股市雲霄飛車｜頁面已移動</title>
+<link rel="canonical" href="{canonical}">
+<noscript><meta http-equiv="refresh" content="0;url={target}"></noscript>
+<a href="{target}">前往新網址</a>
+<script>location.replace(document.querySelector('a').href + location.search + location.hash);</script>
+</html>""")
 
 
 def main():
@@ -85,16 +105,26 @@ def main():
     with open(os.path.join(out, "robots.txt"), "w", encoding="utf-8") as f:
         f.write(f"User-agent: *\nAllow: /\n\nSitemap: {site}sitemap.xml\n")
 
-    # 沒有預先產生的代號（例如新上市）→ 導回首頁帶 ?code=
+    # 舊網址不列入 sitemap。未預先產生的代號（例如新上市）一律交給部署根目錄處理。
+    write_legacy_links(out, site, stocks, extras)
     with open(os.path.join(out, "404.html"), "w", encoding="utf-8") as f:
-        f.write("""<!doctype html><meta charset="utf-8"><title>股市雲霄飛車</title>
+        f.write(r"""<!doctype html><html lang="zh-Hant"><meta charset="utf-8">
+<title>找不到頁面｜股市雲霄飛車</title>
+<a id="home" href="%s">回到股市雲霄飛車首頁</a>
 <script>
-var m = location.pathname.match(/^(.*?\\/)([0-9A-Za-z]{4,6})\\/?$/);
-location.replace(m ? m[1] + '?code=' + m[2].toUpperCase() + location.search.replace(/^\\?/, '&') : '%s');
-</script>""" % site)
+const home = new URL(document.getElementById('home').href);
+const path = location.pathname.startsWith(home.pathname) ? location.pathname.slice(home.pathname.length) : '';
+const match = path.match(/^(?:\d[A-Z0-9]{3,5}\/)?(\d[A-Z0-9]{3,5})\/?$/i);
+if (match) {
+  home.search = location.search;
+  home.searchParams.set('code', match[1].toUpperCase());
+  home.hash = location.hash;
+}
+location.replace(home.href);
+</script></html>""" % html.escape(seo.app_root(site)))
     with open(os.path.join(out, ".nojekyll"), "w") as f:
         f.write("")
-    print(f"built {len(stocks) + 1 + len(extras)} pages → {out}")
+    print(f"built {len(urls)} sitemap pages → {out}")
 
 
 if __name__ == "__main__":

@@ -7,6 +7,7 @@ import html
 import json
 import os
 import re
+import urllib.parse
 import urllib.request
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -60,6 +61,11 @@ def load_stocks(refresh=False):
 
 def _e(s):
     return html.escape(str(s), quote=True)
+
+
+def app_root(site):
+    """選股會改寫目前網址，遊戲頁的連結固定以部署目錄為準。"""
+    return urllib.parse.urlsplit(site).path.rstrip("/") + "/"
 
 
 def head_html(site, code=None, info=None):
@@ -188,9 +194,9 @@ def about_html(stocks, code=None, info=None, prefix=""):
             f"紅色爬坡是上漲、綠色俯衝是下跌，成交量越大，底下的樓就蓋得越高。爆量那天還會蓋出一棟台北 101。</p>"
             f"<p>坐到「今天」之後，列車會駛入 AI 走勢推演的紫色未來軌道，看看{_e(name)}接下來 30 個交易日可能落在哪個區間。"
             f"一路上還會看到散戶追高上車、停損下車，比看 K 線圖有感多了。</p>")
-        parts.append(
-            f'<p>換個期間坐坐看：<a href="./?range=3mo">近 3 個月</a>・<a href="./?range=ytd">今年以來</a>・'
-            f'<a href="./?range=1y">近 1 年</a>・<a href="./?range=5y">近 5 年</a>・<a href="./?range=10y">近 10 年</a></p>')
+        periods = [("3mo", "近 3 個月"), ("ytd", "今年以來"), ("1y", "近 1 年"), ("5y", "近 5 年"), ("10y", "近 10 年")]
+        parts.append("<p>換個期間坐坐看：" + "・".join(
+            f'<a href="{prefix}{code}/?range={period}">{label}</a>' for period, label in periods) + "</p>")
         if ind:
             peers = sorted((c for c, v in stocks.items() if v.get("industry") == ind and c != code), key=lambda c: (c not in KNOWN, c))[:16]
             if peers:
@@ -233,8 +239,8 @@ def about_html(stocks, code=None, info=None, prefix=""):
 _ASSET_RE = re.compile(r'(\s(?:href|src))="(?!https?:|#|/|\.\./|data:|mailto:)([^"]*)"')
 
 
-def render_app(template, *, head, about, prefix="", h1=None, sub=None, attrs=""):
-    """把 index.html 範本填好 SEO 內容。prefix 是頁面深度對應的相對路徑（"../"、"../../"）。"""
+def render_app(template, *, head, about, prefix, h1=None, sub=None, attrs=""):
+    """把 index.html 範本填好 SEO 內容。prefix 是部署目錄，例如 / 或 /StockCoaster/。"""
     out = re.sub(r"<!--SEO:HEAD-->.*?<!--/SEO:HEAD-->", lambda m: "<!--SEO:HEAD-->" + head + "<!--/SEO:HEAD-->", template, flags=re.S)
     if h1:
         out = re.sub(r"<!--SEO:H1-->.*?<!--/SEO:H1-->", lambda m: f"<!--SEO:H1-->{h1}<!--/SEO:H1-->", out, flags=re.S)
@@ -248,12 +254,12 @@ def render_app(template, *, head, about, prefix="", h1=None, sub=None, attrs="")
 
 
 def render(template, site=SITE_DEFAULT, code=None, stocks=None):
-    """首頁或個股頁。個股頁位在 /<code>/，相對路徑要多退一層。"""
+    """首頁或個股頁。兩者使用相同的部署目錄。"""
     stocks = stocks or {}
     info = stocks.get(code) if code else None
     if code and not info:
         info = {"name": KNOWN.get(code, code), "industry": "", "market": ""}
-    prefix = "../" if code else ""
+    prefix = app_root(site)
     return render_app(template, head=head_html(site, code, info), about=about_html(stocks, code, info, prefix), prefix=prefix,
                       h1=f"{_e(info['name'])}（{code}）股價走勢雲霄飛車" if code else None, sub=_stock_sub(code, info) if code else None,
                       attrs=f'data-code="{code}"' if code else "")

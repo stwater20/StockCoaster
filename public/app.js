@@ -53,6 +53,20 @@ function shareURL() {
   return u.href;
 }
 const FIRST_URL = shareURL();
+const ENTRY_URL = location.href;
+const ENTRY_TITLE = document.title;
+
+function syncPreviewURL(data) {
+  // 預設預覽 2330 不代表使用者點選了個股，保留首頁、分享參數及原本的標題。
+  const share = shareURL();
+  const original = share === FIRST_URL;
+  const url = original ? ENTRY_URL : share;
+  if (location.href !== url) {
+    try { history.replaceState(history.state, '', url); } catch { /* file:// 之類 */ }
+  }
+  document.title = original ? ENTRY_TITLE : `${data.zhName || data.code}（${data.code}）股價雲霄飛車｜StockCoaster`;
+}
+
 let mode = 'menu';
 let track = null;
 let ride = null;
@@ -623,9 +637,7 @@ async function preview() {
     if (tok !== previewToken) return null;
     buildTrack(d);
     track.key = rangeKey();
-    try { history.replaceState(null, '', shareURL()); } catch { /* file:// 之類 */ }
-    // 剛進來的那一檔保留伺服器產生的 SEO 標題；換股或換期間才改
-    if (FIRST_URL !== shareURL()) document.title = `${d.zhName || d.code}（${d.code}）股價雲霄飛車｜StockCoaster`;
+    syncPreviewURL(d);
     const r = d.points[d.points.length - 1].c / d.points[0].c - 1;
     $('menuMsg').innerHTML = `${d.displayName}：${d.points.length} 個${d.interval === '1wk' ? '週' : '交易日'}，期間 <span class="${cls(r)}">${fmtPct(r)}</span>${d.simulated ? '　⚠️ 連不到資料源，使用模擬軌道（請用 python3 server.py 啟動）' : ''}`;
     return track;

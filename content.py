@@ -6,7 +6,7 @@
 import datetime
 import json
 
-from seo import KNOWN, MARKET, SECTOOLS, _e, meta_head, render_app
+from seo import KNOWN, MARKET, SECTOOLS, _e, app_root, meta_head, render_app
 
 # ---------- 經典名場面：固定期間，一鍵重溫 ----------
 RIDES = [
@@ -304,7 +304,7 @@ def _page(site, path, prefix, title, desc, kw, h1, lede, body, crumbs, ld):
 # ---------- 經典名場面 ----------
 def render_ride(template, site, slug, stocks):
     r = RIDE_BY_SLUG[slug]
-    prefix = "../../"
+    prefix = app_root(site)
     info = stocks.get(r["code"]) or {"name": KNOWN.get(r["code"], r["code"])}
     name = info["name"]
     url = f"{site}ride/{slug}/"
@@ -313,7 +313,7 @@ def render_ride(template, site, slug, stocks):
            "inLanguage": "zh-TW", "about": {"@type": "Thing", "name": r["short"]}},
           _breadcrumb(site, [("股市雲霄飛車", site), ("經典名場面", f"{site}ride/"), (r["short"], url)])]
     head = meta_head(site, f'{r["title"]} – 股市雲霄飛車', desc, url, r["kw"] + f',{name},{r["code"]},股市雲霄飛車', ld)
-    others = "".join(f'<li><a href="../{o["slug"]}/">{o["emoji"]} {_e(o["short"])}</a></li>' for o in RIDES if o["slug"] != slug)
+    others = "".join(f'<li><a href="{ride_url(prefix, o)}">{o["emoji"]} {_e(o["short"])}</a></li>' for o in RIDES if o["slug"] != slug)
     about = (f'<h2>{_e(r["title"])}</h2>' + "".join(f"<p>{_e(p)}</p>" for p in r["story"])
              + "<h3>坐的時候注意看</h3><ul>" + "".join(f"<li>{_e(w)}</li>" for w in r["watch"]) + "</ul>"
              + f'<p>期間：{r["start"]} → {r["end"]}。想看{_e(name)}最新走勢？<a href="{prefix}{r["code"]}/">坐{_e(name)}近一年路線</a>。</p>'

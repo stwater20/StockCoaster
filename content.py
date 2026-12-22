@@ -347,7 +347,7 @@ def nav_html(prefix):
             f'<h3>經典名場面：一鍵重溫</h3><ul class="stock-links">{rides}</ul>'
             f'<h3>主題路線</h3><ul class="stock-links">{themes}</ul>'
             f'<p><a href="{prefix}industry/">📂 依產業找股票</a>・<a href="{prefix}learn/">📖 股市名詞小教室</a>・'
-            f'<a href="{prefix}ride/">🎢 所有經典名場面</a></p>'
+            f'<a href="{prefix}ride/">🎢 所有經典名場面</a>・<a href="{prefix}vs/">⚔️ 所有雙股 PK</a></p>'
             f'<p class="legal"><a href="{prefix}about/">關於本站</a>・<a href="{prefix}disclaimer/">免責聲明</a>・<a href="{prefix}privacy/">隱私權說明</a></p>')
 
 

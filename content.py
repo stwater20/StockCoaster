@@ -140,7 +140,7 @@ for _p in PAIRS:
     _p["slug"] = "-vs-".join(_p["codes"])
 PAIR_BY_SLUG = {p["slug"]: p for p in PAIRS}
 
-SNAPS = {}  # build.py 抓完快照後放進來；本機開發時是空的，相關表格就不顯示
+SNAPS = {}  # build.py 抓完股價後放進來；本機開發時是空的，相關表格就不顯示
 
 # ---------- 主題清單（人工挑選，不會過期） ----------
 THEMES = [
@@ -322,14 +322,14 @@ def _pct(x):
 
 def perf_table(codes, stocks):
     """近 1／3／5／10 年含息報酬與最大回檔，每天跟著快照更新。"""
-    import snapshots
+    import prices
     if any(c not in SNAPS for c in codes):
         return ""
-    series = {c: snapshots.adjusted(SNAPS[c]) for c in codes}
+    series = {c: prices.adjusted(SNAPS[c]) for c in codes}
     head = "".join(f'<th colspan="2">{_e(_name(c, stocks))}</th>' for c in codes)
     rows = ""
     for y in (1, 3, 5, 10):
-        st = [snapshots.stats(series[c], y) for c in codes]
+        st = [prices.stats(series[c], y) for c in codes]
         if any(st):
             rows += f"<tr><th>近 {y} 年</th>" + "".join(f'<td>{_pct(x and x["ret"])}</td><td>{_pct(x and x["mdd"])}</td>' for x in st) + "</tr>"
     last = min(SNAPS[c]["last"] for c in codes)
@@ -379,7 +379,7 @@ PAGE = """<!doctype html>
     {body}
   </main>
   <footer>
-    <p>股價資料來自 Yahoo Finance 與 FinMind 公開資料，AI 走勢推演為統計推估，純屬娛樂，不構成投資建議。</p>
+    <p>股價資料來源：FinMind（原始資料：臺灣證券交易所、證券櫃檯買賣中心）。AI 走勢推演為統計推估，純屬娛樂，不構成投資建議。</p>
     <p><a href="{p}about/">關於本站</a>・<a href="{p}disclaimer/">免責聲明</a>・<a href="{p}privacy/">隱私權說明</a></p>
     <p><a href="{sectools}" target="_blank" rel="noopener">🧰 SecTools.tw</a>：火車駕駛、飛行模擬、資安扭蛋機……更多免費小遊戲，免註冊隨點即玩</p>
   </footer>
@@ -585,7 +585,7 @@ def render_about(site, stocks):
             "<li><b>旗子</b>：創新高；<b>車廂變多</b>：有人追高上車；<b>車廂掉下去</b>：大跌時有人停損下車。</li>"
             "<li><b>除權息缺口</b>：單日變動超過漲跌幅限制，多半是除權息或減資，會特別標示，不算跌停。</li></ul>"])
         + _sec("資料從哪裡來", [
-            "股價來自 FinMind 與 Yahoo Finance 的公開台股資料，上市櫃股票清單來自 FinMind。熱門股票每個交易日傍晚更新一次，其他股票在你選到時才即時查詢，可能有延遲或錯誤。",
+            "股價與上市櫃股票清單的資料來源是 FinMind（原始資料：臺灣證券交易所、證券櫃檯買賣中心）。你選到哪一檔，瀏覽器才去查那一檔的收盤價，可能有延遲或錯誤。頁面上的歷年報酬表每個交易日傍晚重算一次。",
             "股票分割（例如 0050 在 2025 年的分割）會自動還原，避免軌道出現假的斷崖。期間超過三年時改用週資料，軌道比較平順。"])
         + _sec("AI 走勢推演怎麼算", [
             "用近期報酬估計波動度（EWMA），跑 600 條蒙地卡羅模擬，取未來 30 個交易日的中位數與 80% 區間，"
@@ -615,7 +615,7 @@ def render_disclaimer(site, stocks):
             "駛過「今天」之後的紫色軌道，是用歷史波動做的統計模擬，不是預測，更不是保證。實際股價可能和推演結果完全不同。",
             "終點的「一飛衝天／直接掉下去」只是好玩的動畫，跟股價未來會漲會跌沒有任何關係。"])
         + _sec("資料可能有誤差", [
-            "股價資料來自 FinMind 與 Yahoo Finance 等第三方公開來源，可能有延遲、缺漏或錯誤；股票分割、除權息等調整也可能不完全準確。"
+            "股價資料來自第三方 FinMind（原始資料：臺灣證券交易所、證券櫃檯買賣中心），可能有延遲、缺漏或錯誤；股票分割、除權息等調整也可能不完全準確。"
             "交易前請以證交所、櫃買中心或你的券商提供的資料為準。",
             "主題清單與個股簡介是人工整理，產業分類來自公開資料，可能與公司最新狀況不同。"])
         + _sec("過去績效不代表未來", [
@@ -635,23 +635,30 @@ def render_disclaimer(site, stocks):
 def render_privacy(site, stocks):
     p = "../"
     body = (
-        _sec("不用註冊，不收個資", [
-            "股市雲霄飛車不需要註冊或登入，不會要求你提供姓名、Email、電話等個人資料，也沒有放廣告追蹤或第三方分析程式。"])
+        _sec("不用註冊", [
+            "股市雲霄飛車不需要註冊或登入，不會要求你提供姓名、Email、電話等個人資料。不過網站有放 Google 廣告和 Cloudflare 的流量統計，它們會處理一些瀏覽資訊，說明如下。"])
+        + _sec("廣告與 Cookie", [
+            "<ul><li><b>Google AdSense</b>：包含 Google 在內的第三方供應商會使用 Cookie，根據你先前造訪本站或其他網站的紀錄放送廣告。"
+            "Google 會因此取得 IP 位址、瀏覽器與裝置資訊、瀏覽的頁面等資料，處理方式見"
+            "<a href=\"https://policies.google.com/technologies/partner-sites?hl=zh-TW\" target=\"_blank\" rel=\"noopener\">Google 如何使用合作網站的資訊</a>。</li>"
+            "<li>不想看到個人化廣告，可以到 <a href=\"https://myadcenter.google.com/\" target=\"_blank\" rel=\"noopener\">Google 我的廣告中心</a>關閉，或在瀏覽器封鎖第三方 Cookie，都不影響遊玩。</li>"
+            "<li><b>Cloudflare 網站分析</b>：統計瀏覽量、來源網站和載入速度，用來了解網站跑得順不順，見"
+            "<a href=\"https://www.cloudflare.com/privacypolicy/\" target=\"_blank\" rel=\"noopener\">Cloudflare 隱私權政策</a>。</li></ul>"])
         + _sec("存在你瀏覽器裡的東西", [
-            "<p>為了記住你的進度，網站會用瀏覽器的 localStorage 存以下資料，<b>只存在你自己的裝置上</b>，不會上傳：</p>"
-            "<ul><li>解鎖的成就、坐過的次數、猜對的次數、坐過哪些股票</li><li>遊戲模式的最高分</li><li>日間／夜間主題設定</li></ul>"
+            "<p>為了記住你的進度，網站自己會用瀏覽器的 localStorage 存以下資料，<b>只存在你自己的裝置上</b>，不會上傳：</p>"
+            "<ul><li>解鎖的成就、坐過的次數、猜對的次數、坐過哪些股票</li><li>遊戲模式的最高分</li><li>日間／夜間主題設定</li><li>查過的股價（下次開啟比較快，也少打擾資料源）</li></ul>"
             "<p>想清除的話，清除瀏覽器的網站資料即可；用無痕模式時這些資料不會被保留。</p>"])
         + _sec("會連到哪些外部服務", [
-            "<ul><li><b>FinMind</b>：熱門股票和經典名場面的股價放在本站；其他股票（或本站資料還沒更新時），瀏覽器會直接向 FinMind 的公開 API 查詢，查詢內容只有股票代號和日期區間。</li>"
+            "<ul><li><b>FinMind</b>：你選好股票後，瀏覽器會直接向 FinMind 的公開 API 查詢股價，查詢內容只有股票代號和日期區間；跟一般連線一樣，對方會看到你的 IP 位址。</li>"
             "<li><b>GitHub Pages 與 Cloudflare</b>：網站由它們代管與加速，它們可能依自己的政策記錄一般連線資訊（例如 IP 位址）以維持服務運作。</li>"
             "<li><b>SecTools.tw 連結</b>：點畫面中的彩蛋或推廣連結會開啟 SecTools.tw 旗下網站，網址帶有 utm 參數，用來知道是從股市雲霄飛車點過去的。</li></ul>"])
         + _sec("分享功能", [
             "按「分享這趟」或「成績圖卡」時，會用你裝置內建的分享功能、複製到剪貼簿或存成圖片，內容是這趟的網址與成績。圖卡在你的裝置上產生，不會上傳，由你自己決定要不要傳出去。"])
         + f'<p>相關說明：<a href="{p}about/">關於本站</a>・<a href="{p}disclaimer/">免責聲明</a></p>' + _more(p))
-    return _page(site, "privacy/", p, "隱私權說明：免註冊、不收個資 – 股市雲霄飛車",
-                 "股市雲霄飛車免註冊、不收集個人資料，成就與最高分只存在你的瀏覽器 localStorage。說明網站會連到哪些外部服務。",
-                 "隱私權,隱私權政策,股市雲霄飛車,localStorage",
-                 "隱私權說明", "免註冊、不收個資。你的成就和最高分只存在你自己的瀏覽器裡。",
+    return _page(site, "privacy/", p, "隱私權說明：Cookie、廣告與資料存放 – 股市雲霄飛車",
+                 "股市雲霄飛車免註冊，成就與最高分只存在你的瀏覽器。說明網站的 Google 廣告、Cookie、流量統計，以及會連到哪些外部服務。",
+                 "隱私權,隱私權政策,Cookie,Google AdSense,股市雲霄飛車",
+                 "隱私權說明", "免註冊。你的成就和最高分只存在你自己的瀏覽器裡；網站有 Google 廣告和流量統計，這裡說明它們會用到什麼。",
                  body, [("股市雲霄飛車", ""), ("隱私權說明", "privacy/")], [])
 
 

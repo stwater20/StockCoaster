@@ -39,9 +39,10 @@ python3 server.py
 推到 `main` 會由 `.github/workflows/pages.yml` 執行 `build.py`：每檔上市櫃股票與 ETF 各產生一頁（`/<代號>/`，含獨立標題、描述、canonical、結構化資料），外加 `sitemap.xml`、`robots.txt`、`404.html`。
 Pages 上沒有 Python 代理，前端會改用 FinMind 公開 API（支援 CORS），並自動還原股票分割。
 
-熱門股票的股價會在建置時先存成靜態檔（`snapshots.py` → `data/<代號>.json`，平日 18:40 更新），經典名場面則直接放在 `public/data/`，所以流量大、FinMind 忙線時還是能玩。讀取順序：名場面檔 → 當日快照 → FinMind → 舊快照（畫面會標示資料日期）。
+股價由訪客的瀏覽器直接向 FinMind 查詢，查過的存在訪客自己的 localStorage（當天重看不再查，隔天只補新的幾天）。
 
-- `python3 snapshots.py rides`：在 `content.py` 新增名場面後，產生它的資料檔
-- `python3 snapshots.py events`：重抓除權息紀錄 `events.json`（雙股 PK 和歷年含息報酬用）
+> FinMind 條款不允許公開散布原始資料（所有方案都一樣），所以**不要把股價存成網站檔案或放進 git**。建置時抓的股價只留在 `.cache/prices/`，網站上只放算出來的報酬表。
+
 - repo secret `FINMIND_TOKEN`（選填）：提高建置時的查詢上限
+- `python3 build.py --prices`：連同歷年含息報酬表一起建置（`prices.py`，平日 18:40 自動跑）
 - 測試（需要 Node）：`python3 -m unittest discover -s tests`

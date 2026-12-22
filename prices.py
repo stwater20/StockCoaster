@@ -1,10 +1,7 @@
-"""股價快照：熱門股票每天收盤後由 CI 抓一次，放成靜態檔 data/<代號>.json。
+"""建置時用的股價：算歷年含息報酬、畫分享縮圖。
 
-FinMind 免費額度是「每個 IP 每小時 300 次」，手機用戶共用電信 IP 很容易撞到上限。
-熱門股直接讀本站快照，就算資料源掛掉也還有昨天的資料可以坐。
-
-    python3 snapshots.py rides    # 重抓經典名場面的固定期間資料（結果進 git，平常不用跑）
-    python3 snapshots.py events   # 重抓除權息／減資紀錄（結果進 git，CI 發現新的會自己補）
+FinMind 條款不允許公開散布原始資料，所以股價只留在建置機的 .cache/prices/（不進 git、不進 _site），
+網站上只放算出來的結果。訪客看的走勢由瀏覽器自己向 FinMind 查（public/data.js）。
 """
 import concurrent.futures
 import datetime
@@ -20,14 +17,13 @@ import content
 import seo
 
 API = "https://api.finmindtrade.com/api/v4/data"
-EVENTS = os.path.join(seo.ROOT, "events.json")
-RIDE_DIR = os.path.join(seo.PUBLIC, "data")
+CACHE = os.path.join(seo.ROOT, ".cache", "prices")
 TPE = datetime.timezone(datetime.timedelta(hours=8))
 YEARS = 10
 
 
 def codes():
-    """要做快照的代號：選單、主題、PK 頁出現過的都算。"""
+    """要抓的代號：選單、主題、PK 頁出現過的都算。"""
     out = set(seo.KNOWN) | set(seo.POPULAR) | {c for t in content.THEMES for c in t["codes"]}
     out |= {c for p in content.PAIRS for c in p["codes"]}
     return sorted(out)
@@ -55,7 +51,7 @@ def finmind(dataset, code, start, end):
         time.sleep(2 * (attempt + 1))
 
 
-def prices(code, start, end):
+def daily(code, start, end):
     return [d for d in finmind("TaiwanStockPrice", code, start, end) if d["close"] > 0]
 
 
@@ -102,51 +98,67 @@ def last_update(now=None):
     return int(t.timestamp())
 
 
-def build(out, site, stocks):
-    """寫出 data/<代號>.json 與 data/index.json。抓不到的沿用線上舊快照；連舊的都沒有就略過。"""
-    folder = os.path.join(out, "data")
-    os.makedirs(folder, exist_ok=True)
+def _cached(name):
+    try:
+        with open(os.path.join(CACHE, f"{name}.json"), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def _save(name, snap):
+    os.makedirs(CACHE, exist_ok=True)
+    with open(os.path.join(CACHE, f"{name}.json"), "w", encoding="utf-8") as f:
+        json.dump(snap, f, ensure_ascii=False, separators=(",", ":"))
+    return snap
+
+
+def load(stocks):
+    """回傳 {代號或 ride-<slug>: 股價}。快取夠新就不重抓；抓不到就沿用舊的；連舊的都沒有就略過。"""
     today = datetime.datetime.now(TPE).date()
     start = (today - datetime.timedelta(days=YEARS * 366 + 10)).isoformat()
     end = today.isoformat()
-    seed = json.load(open(EVENTS, encoding="utf-8")) if os.path.exists(EVENTS) else {}
     fresh = last_update()
     stat = {"new": 0, "reused": 0, "stale": 0, "missing": []}
 
-    def one(code):
+    def ride(r):  # 名場面期間固定，抓過一次就不會再變
+        key = f"ride-{r['slug']}"
+        old = _cached(key)
+        if old and r["start"] <= old["base"] and old["last"] <= r["end"]:
+            return key, old, "reused"
         try:
-            live = _json(f"{site}data/{code}.json?t={int(time.time())}", 15)
-        except Exception as e:  # noqa: BLE001  新加入的股票還沒有舊快照（404）；其他狀況要看得到，否則備援失效也不會發現
-            live = None
-            print(f"live snapshot {code}: {e}", file=sys.stderr)
-        if live and live["built"] >= fresh:
-            return code, live, "reused"
+            rows = daily(r["code"], r["start"], r["end"])
+            return key, _save(key, pack(r["code"], seo.KNOWN[r["code"]], rows, [])), "new"
+        except Exception as e:  # noqa: BLE001
+            print(f"prices {key}: {e}", file=sys.stderr)
+            return key, None, "missing"
+
+    def stock(code):
+        old = _cached(code)
+        if old and old["built"] >= fresh:
+            return code, old, "reused"
         try:
-            rows = prices(code, start, end)
+            rows = daily(code, start, end)
             if len(rows) < 10:
-                return code, live, "stale"
-            ev = {d: k for d, k in seed.get(code, []) + (live or {}).get("ev", [])}
+                return code, old, "stale"
+            ev = {d: k for d, k in (old or {}).get("ev", [])}
             if any(d not in ev and not is_split(rows, d) for d in event_days(rows)):
                 ev.update((d, k) for d, k in events(code, start, end))
             name = stocks.get(code, {}).get("name") or seo.KNOWN.get(code, code)
-            return code, pack(code, name, rows, sorted([d, k] for d, k in ev.items() if d > rows[0]["date"])), "new"
+            return code, _save(code, pack(code, name, rows, sorted([d, k] for d, k in ev.items() if d > rows[0]["date"]))), "new"
         except Exception as e:  # noqa: BLE001
-            print(f"snapshot {code}: {e}", file=sys.stderr)
-            return code, live, "stale"
+            print(f"prices {code}: {e}", file=sys.stderr)
+            return code, old, "stale"
 
     snaps = {}
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
-        for code, snap, how in pool.map(one, codes()):
+        for key, snap, how in [*pool.map(ride, content.RIDES), *pool.map(stock, codes())]:
             if not snap:
-                stat["missing"].append(code)
+                stat["missing"].append(key)
                 continue
             stat[how] += 1
-            snaps[code] = snap
-            with open(os.path.join(folder, f"{code}.json"), "w", encoding="utf-8") as f:
-                json.dump(snap, f, ensure_ascii=False, separators=(",", ":"))
-    with open(os.path.join(folder, "index.json"), "w", encoding="utf-8") as f:
-        json.dump({"built": {c: s["built"] for c, s in snaps.items()}}, f, separators=(",", ":"))
-    print(f"snapshots: {stat}")
+            snaps[key] = snap
+    print(f"prices: {stat}")
     return snaps
 
 
@@ -186,33 +198,3 @@ def stats(series, years):
         top = max(top, c)
         dd = min(dd, c / top - 1)
     return {"ret": part[-1] / part[0] - 1, "mdd": dd}
-
-
-def make_rides():
-    os.makedirs(RIDE_DIR, exist_ok=True)
-    for r in content.RIDES:
-        rows = prices(r["code"], r["start"], r["end"])
-        snap = pack(r["code"], seo.KNOWN[r["code"]], rows, events(r["code"], r["start"], r["end"]))
-        path = os.path.join(RIDE_DIR, f"ride-{r['slug']}.json")
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(snap, f, ensure_ascii=False, separators=(",", ":"))
-        print(r["slug"], len(rows), snap["base"], snap["last"], os.path.getsize(path))
-
-
-def make_events():
-    """已經抓過的保留，額度用完也能分次補齊。"""
-    end = datetime.datetime.now(TPE).date()
-    start = (end - datetime.timedelta(days=YEARS * 366 + 10)).isoformat()
-    out = json.load(open(EVENTS, encoding="utf-8")) if os.path.exists(EVENTS) else {}
-    try:
-        for c in codes():
-            if c not in out:
-                out[c] = events(c, start, end.isoformat())
-    finally:
-        with open(EVENTS, "w", encoding="utf-8") as f:
-            f.write("{\n" + ",\n".join(f'"{c}": {json.dumps(v, separators=(",", ":"))}' for c, v in sorted(out.items())) + "\n}\n")
-        print(f"events: {len(out)}/{len(codes())} codes")
-
-
-if __name__ == "__main__":
-    {"rides": make_rides, "events": make_events}[sys.argv[1]]()

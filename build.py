@@ -14,8 +14,8 @@ import subprocess
 import time
 
 import content
+import prices
 import seo
-import snapshots
 
 # 模組 import：from './x.js' → from './x.js?v=版本'
 IMPORT_RE = re.compile(r"(from\s+)(['\"])\./([\w-]+\.js)\2")
@@ -51,7 +51,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--site-url", default=seo.SITE_DEFAULT)
     ap.add_argument("--out", default="_site")
-    ap.add_argument("--snapshots", action="store_true", help="抓熱門股快照（需要連線，CI 用）")
+    ap.add_argument("--prices", action="store_true", help="抓熱門股股價來算報酬表（需要連線，CI 用；股價本身不會放進網站）")
     a = ap.parse_args()
     site = a.site_url if a.site_url.endswith("/") else a.site_url + "/"
     out = a.out
@@ -73,7 +73,7 @@ def main():
                 f.write(js)
 
     stocks = seo.load_stocks(refresh=True)
-    content.SNAPS = snapshots.build(out, site, stocks) if a.snapshots else {}
+    content.SNAPS = prices.load(stocks) if a.prices else {}
     tpl = seo.read_template()
     tpl = tpl.replace('href="style.css"', f'href="style.css?v={ver}"').replace('src="app.js"', f'src="app.js?v={ver}"')
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:

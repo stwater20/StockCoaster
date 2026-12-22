@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "40 10 * * 1-5" # 平日 18:40（台北）：收盤資料出來後更新股價快照、股票清單與 sitemap
+    - cron: "40 10 * * 1-5" # 平日 18:40（台北）：收盤資料出來後更新報酬表、股票清單與 sitemap
   workflow_dispatch:
 
 permissions:
@@ -24,11 +24,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: actions/cache@v4 # 股價只留在建置機，不發布；資料源忙線時沿用上次的
+        with:
+          path: .cache
+          key: prices-${{ github.run_id }}
+          restore-keys: prices-
       - name: Build static site
         env:
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }} # 選填：有設定的話，每小時可查的次數比較多
         run: |
-          python3 build.py --site-url "https://stockcoaster.sectools.tw/" --out _site --snapshots
+          python3 build.py --site-url "https://stockcoaster.sectools.tw/" --out _site --prices
           echo "stockcoaster.sectools.tw" > _site/CNAME
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

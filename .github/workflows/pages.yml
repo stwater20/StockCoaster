@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "0 22 * * 0" # 每週更新一次股票清單與 sitemap
+    - cron: "40 10 * * 1-5" # 平日 18:40（台北）：收盤資料出來後更新股價快照、股票清單與 sitemap
   workflow_dispatch:
 
 permissions:
@@ -25,8 +25,10 @@ jobs:
         with:
           python-version: "3.12"
       - name: Build static site
+        env:
+          FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }} # 選填：有設定的話，每小時可查的次數比較多
         run: |
-          python3 build.py --site-url "https://stockcoaster.sectools.tw/" --out _site
+          python3 build.py --site-url "https://stockcoaster.sectools.tw/" --out _site --snapshots
           echo "stockcoaster.sectools.tw" > _site/CNAME
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

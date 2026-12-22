@@ -7,6 +7,7 @@ import html
 import json
 import os
 import re
+import time
 import urllib.parse
 import urllib.request
 
@@ -49,14 +50,24 @@ def load_stocks(refresh=False):
     if not refresh and os.path.exists(CACHE):
         with open(CACHE, encoding="utf-8") as f:
             return json.load(f)
-    try:
-        stocks = fetch_stocks()
-        os.makedirs(os.path.dirname(CACHE), exist_ok=True)
-        with open(CACHE, "w", encoding="utf-8") as f:
-            json.dump(stocks, f, ensure_ascii=False)
-        return stocks
-    except Exception:  # noqa: BLE001  抓不到就用內建清單
-        return {c: {"name": n, "industry": "", "market": "twse"} for c, n in KNOWN.items()}
+    for attempt in range(3 if refresh else 1):
+        try:
+            stocks = fetch_stocks()
+            if len(stocks) < 1500:
+                raise ValueError(f"股票清單只有 {len(stocks)} 檔，不太對")
+            os.makedirs(os.path.dirname(CACHE), exist_ok=True)
+            with open(CACHE, "w", encoding="utf-8") as f:
+                json.dump(stocks, f, ensure_ascii=False)
+            return stocks
+        except Exception as e:  # noqa: BLE001
+            err = e
+            time.sleep(5 * attempt)
+    if os.path.exists(CACHE):
+        with open(CACHE, encoding="utf-8") as f:
+            return json.load(f)
+    if refresh:  # 正式建置：寧可失敗、讓線上維持舊版，也不要部署一份只剩幾十檔的網站
+        raise RuntimeError(f"抓不到股票清單：{err}")
+    return {c: {"name": n, "industry": "", "market": "twse"} for c, n in KNOWN.items()}
 
 
 def _e(s):
@@ -208,6 +219,13 @@ def about_html(stocks, code=None, info=None, prefix=""):
         if th:
             parts.append("<h3>收錄在這些主題</h3><ul class=\"stock-links\">" + "".join(
                 f'<li><a href="{prefix}theme/{t["slug"]}/">{t["emoji"]} {_e(t["name"])}</a></li>' for t in th) + "</ul>")
+        table = content.perf_table([code], stocks)
+        if table:
+            parts.append(f"<h3>{_e(name)}歷年含息報酬</h3>" + table)
+        pk = content.pairs_of(code)
+        if pk:
+            parts.append(f"<h3>{_e(name)}跟誰比？</h3><ul class=\"stock-links\">" + "".join(
+                f'<li><a href="{prefix}vs/{x["slug"]}/">{x["emoji"]} {content._pair_name(x, stocks)}</a></li>' for x in pk) + "</ul>")
         rd = content.rides_of(code)
         if rd:
             parts.append(f"<h3>{_e(name)}的經典名場面</h3><ul class=\"stock-links\">" + "".join(

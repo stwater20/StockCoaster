@@ -52,7 +52,7 @@ RIDES = [
      "kw": "AI概念股,AI伺服器,廣達股價,2382,ChatGPT概念股,輝達供應鏈",
      "lede": "ChatGPT 爆紅，輝達供應鏈全面噴發。廣達從老牌代工廠變身 AI 飆股，這趟坡度很陡。",
      "story": ["2022 年底 ChatGPT 推出，2023 年 AI 成為全球最熱門的投資題材，台灣的伺服器代工廠被視為輝達的重要供應鏈。",
-               "廣達、緯創、緯穎等 AI 伺服器概念股在 2023 年上半年連番大漲，成交量暴增，廣達股價一年內翻了一倍以上。",
+               "廣達、緯創、緯穎等 AI 伺服器概念股在 2023 年上半年連番大漲，成交量暴增，廣達從年初 70 多元漲到年底 220 多元，大約是三倍。",
                "題材股坐起來特別刺激：上漲時又快又陡，熱度退了也跌得很急。"],
      "watch": ["5 月到 7 月那段幾乎垂直的紅色爬坡", "暴量那天的台北 101", "高點後的劇烈震盪，車廂會一直有人上車下車"]},
     {"slug": "2024-tsmc-1000", "emoji": "🏔️", "short": "2024 台積電破千", "code": "2330",
@@ -66,13 +66,22 @@ RIDES = [
      "watch": ["上半年的長上坡", "7 月破千前後的高點旗", "8 月初全球股市急跌時的那段俯衝"]},
     {"slug": "2025-tariff-crash", "emoji": "📦", "short": "2025 關稅股災", "code": "0050",
      "start": "2025-03-01", "end": "2025-07-31",
-     "title": "2025 關稅股災雲霄飛車：台股史上最大單日跌點",
-     "kw": "關稅股災,2025股災,對等關稅,台股史上最大跌點,0050 2025,台股崩盤",
+     "title": "2025 關稅股災雲霄飛車：台股單日重挫 9.7%",
+     "kw": "關稅股災,2025股災,對等關稅,台股單日跌幅,0050 2025,台股崩盤",
      "lede": "美國宣布對等關稅，台股 4 月 7 日單日重挫超過 2,000 點，接著又一路反彈。超短距離的大落差。",
-     "story": ["2025 年 4 月初美國宣布大規模「對等關稅」，全球股市恐慌性下跌。清明連假結束後開盤，台股加權指數單日跌超過 2,000 點，創下史上最大單日跌點。",
-               "之後關稅陸續宣布暫緩、協商，市場情緒慢慢回穩，台股在幾個月內收復大部分跌幅。",
+     "story": ["2025 年 4 月初美國宣布大規模「對等關稅」，全球股市恐慌性下跌。清明連假結束後開盤，台股加權指數 4 月 7 日單日跌 2,066 點、跌幅 9.7%，創下當時的史上最大跌點（這個點數紀錄在 2026 年 7 月被打破）。",
+               "之後關稅陸續宣布暫緩、協商，市場情緒慢慢回穩，台股花不到四個月就把跌幅全部收回來。",
                "這趟期間很短，但落差非常大：一兩天內的俯衝，要花好幾週慢慢爬回來。"],
      "watch": ["4 月初連續的超陡俯衝，可能會出現跌停標示", "谷底之後的反彈坡度", "0050 在 2025 年有股票分割，軌道已經自動還原，不會看到假的斷崖"]},
+    {"slug": "2026-record-swings", "emoji": "🎡", "short": "2026 大怒神", "code": "0050",
+     "start": "2026-06-01", "end": "2026-12-22",
+     "title": "2026 大怒神雲霄飛車：史上最大跌點和漲點都在這半年",
+     "kw": "台股史上最大跌點,台股史上最大漲點,2026股災,台股2026,台股崩盤,0050 2026",
+     "lede": "7 月單日跌 2,954 點，11 月單日漲 3,310 點，兩個史上紀錄都出現在同一個半年。這趟真的要抓緊扶手。",
+     "story": ["2026 年台股一路衝高，加權指數 10 月初收盤最高來到 49,800 點附近，離五萬點只差一步。但路上一點都不平穩：7 月 17 日單日重挫 2,954 點（-6.47%），改寫史上最大跌點紀錄，當時媒體多半歸因於美國半導體股大跌，以及市場擔心 AI 股漲過頭。",
+               "11 月更像大怒神：指數從 45,000 點附近一路殺到 36,000 點左右，接著 11 月 24 日單日大漲 3,310 點（+8.99%），又寫下史上最大漲點，隔天再跌 1,927 點。",
+               "看到「史上最大跌點」先別慌：指數越高，同樣的百分比換算出來的點數就越大。這天跌 6.47%，其實比 2025 年 4 月 7 日的 9.7% 還小。看漲跌，百分比比點數有意義。"],
+     "watch": ["7 月中的急殺，和 7 月底單日漲將近 8% 的反彈", "10 月初的最高點旗子", "11 月到 12 月連續的大起大落，尖叫指數會一直爆表"]},
     {"slug": "tsmc-10-years", "emoji": "🚄", "short": "台積電十年", "code": "2330",
      "start": "2016-01-01", "end": "2025-12-31",
      "title": "台積電十年雲霄飛車：2016 到 2025 一次坐完",
@@ -84,6 +93,54 @@ RIDES = [
      "watch": ["期間很長，會自動改用週 K，軌道比較平順", "2022 年那段明顯的下坡", "2023 年之後坡度變陡，這是 AI 行情"]},
 ]
 RIDE_BY_SLUG = {r["slug"]: r for r in RIDES}
+
+# ---------- 雙股 PK：大家最常拿來比的組合 ----------
+PAIRS = [
+    {"codes": ["0050", "0056"], "emoji": "🥊", "tag": "市值型 vs 高股息",
+     "text": ["0050 買的是台灣市值最大的 50 家公司，0056 挑的是預估殖利率高的公司。一個跟著大盤走，一個主打領股利，是台股 ETF 最經典的對決。",
+              "只看股價，0056 很吃虧，因為它每次配息股價都會往下扣。所以這裡的 PK 會先把股利加回去（還原權息），再比誰跑得遠。"]},
+    {"codes": ["0050", "006208"], "emoji": "👯", "tag": "同指數雙胞胎",
+     "text": ["0050 和 006208 追蹤的都是台灣 50 指數，持股幾乎一樣，走勢當然也很像。差別主要在管理費、基金規模和每股價格。",
+              "這趟的看點不是輸贏，而是兩台車會黏得多緊。真的出現差距時，多半來自費用和配息時間不同。"]},
+    {"codes": ["0056", "00878"], "emoji": "💰", "tag": "高股息老將 vs 人氣王",
+     "text": ["0056 是台灣第一檔高股息 ETF，00878 在 2020 年上市，加入 ESG 條件，靠季配息累積了超高人氣。兩檔都是存股族的常見選擇。",
+              "00878 比較晚上市，選很長的期間時，會自動改成從兩檔都有資料的那天開始比。"]},
+    {"codes": ["00878", "00919"], "emoji": "🪙", "tag": "季配息對決",
+     "text": ["00878 和 00919 都是季配息的高股息 ETF，選股邏輯不同，持股重疊度也沒有想像中高。",
+              "比高股息 ETF 時，別只看殖利率。股利發得多、股價卻一直往下，總報酬不一定比較好，把股利加回去比才公平。"]},
+    {"codes": ["2330", "0050"], "emoji": "⛰️", "tag": "單壓神山 vs 買一籃子",
+     "text": ["台積電是 0050 最大的成分股，近年權重超過一半，所以兩者方向常常一致，但台積電的起伏大得多。",
+              "這趟很適合感受「集中」和「分散」的差別：看報酬之外，也比比看誰的最大回檔比較可怕。"]},
+    {"codes": ["2330", "2317"], "emoji": "👑", "tag": "台積電 vs 鴻海",
+     "text": ["一個做晶片，一個做組裝，台股最有名的兩家公司。台積電是全球晶圓代工龍頭，鴻海是全球最大的電子代工廠，近年也吃到 AI 伺服器訂單。",
+              "兩家公司的產業位置完全不同，走勢節奏也不一樣，換不同期間坐，贏家可能會換人。"]},
+    {"codes": ["2330", "2454"], "emoji": "🔬", "tag": "晶圓代工 vs IC 設計",
+     "text": ["聯發科設計晶片，台積電負責製造，兩家是上下游的夥伴，也都是台股半導體的代表。",
+              "IC 設計公司的股價通常更看產品週期，起伏節奏和晶圓代工不太一樣。"]},
+    {"codes": ["2603", "2609"], "emoji": "🚢", "tag": "航海王內戰",
+     "text": ["長榮和陽明都是貨櫃航運，同樣看運價臉色，2021 年一起瘋狂過。",
+              "航運股常發很大一筆股利，除息當天股價會少一大塊，不把股利加回去，比較結果會差很多。"]},
+    {"codes": ["2618", "2610"], "emoji": "✈️", "tag": "長榮航 vs 華航",
+     "text": ["台灣兩大航空公司的對決。客運、貨運、油價、匯率都會影響它們，走勢常常一起動。",
+              "疫情前後是最好看的一段，把期間拉到 5 年或 10 年，看看誰飛得比較高。"]},
+    {"codes": ["2881", "2882"], "emoji": "🏦", "tag": "金控雙雄",
+     "text": ["富邦金和國泰金都是以壽險為主力的大型金控，獲利深受股市、債市和匯率影響。",
+              "金控每年配息，長期比較時股利占了報酬很大一部分，所以一定要看還原權息後的結果。"]},
+    {"codes": ["2884", "2886"], "emoji": "🐢", "tag": "民營 vs 官股金控",
+     "text": ["玉山金是民營金控，兆豐金是官股金控，都是存股族的熱門選擇。",
+              "這兩台坐起來比較像觀光列車，拿來跟 AI 概念股對照，會更懂什麼叫低波動。"]},
+    {"codes": ["2382", "3231"], "emoji": "🤖", "tag": "AI 伺服器對決",
+     "text": ["廣達和緯創都從筆電代工轉型做 AI 伺服器，2023 年一起噴發。",
+              "題材股漲得快、跌得也快，兩台車會互相超車好幾次。"]},
+    {"codes": ["2412", "0050"], "emoji": "🐂", "tag": "牛皮股 vs 大盤",
+     "text": ["中華電是台股最有名的牛皮股，平常幾乎不太動，每年穩定配息。0050 則代表整個大盤。",
+              "多頭時 0050 會把它甩得很遠，但看看大跌的那幾段，誰的車比較穩？"]},
+]
+for _p in PAIRS:
+    _p["slug"] = "-vs-".join(_p["codes"])
+PAIR_BY_SLUG = {p["slug"]: p for p in PAIRS}
+
+SNAPS = {}  # build.py 抓完快照後放進來；本機開發時是空的，相關表格就不顯示
 
 # ---------- 主題清單（人工挑選，不會過期） ----------
 THEMES = [
@@ -246,11 +303,48 @@ def ride_url(prefix, r):
     return f'{prefix}ride/{r["slug"]}/'
 
 
+def _name(code, stocks):
+    return (stocks.get(code) or {}).get("name") or KNOWN.get(code, code)
+
+
+def _pair_name(pair, stocks):
+    """ETF 大家都叫代號，個股叫名字。"""
+    return " vs ".join(c if c.startswith("00") else _e(_name(c, stocks)) for c in pair["codes"])
+
+
+def pairs_of(code):
+    return [x for x in PAIRS if code in x["codes"]]
+
+
+def _pct(x):
+    return "—" if x is None else f'<span class="{"up" if x >= 0 else "down"}">{x * 100:+.1f}%</span>'
+
+
+def perf_table(codes, stocks):
+    """近 1／3／5／10 年含息報酬與最大回檔，每天跟著快照更新。"""
+    import snapshots
+    if any(c not in SNAPS for c in codes):
+        return ""
+    series = {c: snapshots.adjusted(SNAPS[c]) for c in codes}
+    head = "".join(f'<th colspan="2">{_e(_name(c, stocks))}</th>' for c in codes)
+    rows = ""
+    for y in (1, 3, 5, 10):
+        st = [snapshots.stats(series[c], y) for c in codes]
+        if any(st):
+            rows += f"<tr><th>近 {y} 年</th>" + "".join(f'<td>{_pct(x and x["ret"])}</td><td>{_pct(x and x["mdd"])}</td>' for x in st) + "</tr>"
+    last = min(SNAPS[c]["last"] for c in codes)
+    return (f'<div class="perf"><table><thead><tr><th></th>{head}</tr><tr><th></th>{"<th>報酬</th><th>最大回檔</th>" * len(codes)}</tr></thead>'
+            f"<tbody>{rows}</tbody></table></div>"
+            f"<p><small>含股利（還原權息）計算，未扣手續費和稅，資料到 {last}。— 代表上市還不到那麼久。過去表現不代表未來。</small></p>") if rows else ""
+
+
 def nav_html(prefix):
     """首頁與個股頁底下的長青內容入口。"""
     rides = "".join(f'<li><a href="{ride_url(prefix, r)}">{r["emoji"]} {_e(r["short"])}</a></li>' for r in RIDES)
     themes = "".join(f'<li><a href="{prefix}theme/{t["slug"]}/">{t["emoji"]} {_e(t["name"])}</a></li>' for t in THEMES)
-    return (f'<h3>經典名場面：一鍵重溫</h3><ul class="stock-links">{rides}</ul>'
+    pairs = "".join(f'<li><a href="{prefix}vs/{x["slug"]}/">{x["emoji"]} {_pair_name(x, {})}</a></li>' for x in PAIRS)
+    return (f'<h3>雙股 PK：誰跑得比較遠？</h3><ul class="stock-links">{pairs}</ul>'
+            f'<h3>經典名場面：一鍵重溫</h3><ul class="stock-links">{rides}</ul>'
             f'<h3>主題路線</h3><ul class="stock-links">{themes}</ul>'
             f'<p><a href="{prefix}industry/">📂 依產業找股票</a>・<a href="{prefix}learn/">📖 股市名詞小教室</a>・'
             f'<a href="{prefix}ride/">🎢 所有經典名場面</a></p>'
@@ -277,7 +371,7 @@ PAGE = """<!doctype html>
 </head>
 <body>
   <header class="top"><a class="brand" href="{p}"><img src="{p}favicon.svg" alt="" width="28" height="28"> 股市雲霄飛車</a>
-    <nav><a href="{p}ride/">名場面</a><a href="{p}theme/">主題</a><a href="{p}learn/">小教室</a><a href="{p}about/">關於</a></nav></header>
+    <nav><a href="{p}ride/">名場面</a><a href="{p}vs/">PK</a><a href="{p}theme/">主題</a><a href="{p}learn/">小教室</a><a href="{p}about/">關於</a></nav></header>
   <main>
     <nav class="crumbs">{crumbs}</nav>
     <h1>{h1}</h1>
@@ -337,6 +431,43 @@ def render_ride_index(site, stocks):
                  body, [("股市雲霄飛車", ""), ("經典名場面", "ride/")],
                  [{"@context": "https://schema.org", "@type": "ItemList", "itemListElement": [
                      {"@type": "ListItem", "position": i + 1, "name": r["title"], "url": f'{site}ride/{r["slug"]}/'} for i, r in enumerate(RIDES)]}])
+
+
+# ---------- 雙股 PK ----------
+def render_vs(template, site, slug, stocks):
+    x = PAIR_BY_SLUG[slug]
+    a, b = x["codes"]
+    na, nb = _name(a, stocks), _name(b, stocks)
+    prefix = app_root(site)
+    url = f"{site}vs/{slug}/"
+    title = f"{na} {a} vs {nb} {b}：誰漲得多？"
+    desc = f"{na}（{a}）和{nb}（{b}）誰的報酬比較好？含股利一起算，把兩檔走勢變成雲霄飛車同時發車，比報酬、比最大回檔。免費免註冊。"
+    ld = [{"@context": "https://schema.org", "@type": "WebPage", "name": title, "url": url, "description": desc, "inLanguage": "zh-TW"},
+          _breadcrumb(site, [("股市雲霄飛車", site), ("雙股 PK", f"{site}vs/"), (f"{a} vs {b}", url)])]
+    head = meta_head(site, f"{title}含息報酬比較 – 股市雲霄飛車", desc, url,
+                     f"{a} {b} 比較,{a} vs {b},{na} {nb},{na}還是{nb},含息報酬,最大回檔,股市雲霄飛車", ld)
+    others = "".join(f'<li><a href="{prefix}vs/{o["slug"]}/">{o["emoji"]} {_pair_name(o, stocks)}</a></li>' for o in PAIRS if o["slug"] != slug)
+    about = (f"<h2>{_e(title)}</h2>" + "".join(f"<p>{_e(t)}</p>" for t in x["text"]) + perf_table([a, b], stocks)
+             + "<h3>PK 怎麼比？</h3><p>兩檔同一天、從同一個高度出發。你坐的那台走主軌道，對手走藍色虛線。股價都先把股利加回去（還原權息），"
+             "比的是「當初各買一樣的錢，現在誰比較多」。某一檔比較晚上市的話，就從兩檔都有資料的那天開始算。</p>"
+             + f'<p>想單獨坐一檔：<a href="{prefix}{a}/">{_e(na)} {a}</a>・<a href="{prefix}{b}/">{_e(nb)} {b}</a></p>'
+             + f'<h3>其他 PK 組合</h3><ul class="stock-links">{others}</ul>')
+    return render_app(template, head=head, h1=f"⚔️ {_e(na)} vs {_e(nb)}：誰漲得多？",
+                      sub=f"{_e(x['tag'])}。兩檔同一天出發，含股利一起算，按「發車」看誰跑得遠。", about=about, prefix=prefix,
+                      attrs=f'data-code="{a}" data-vs="{b}" data-pair="{slug}"')
+
+
+def render_vs_index(site, stocks):
+    p = "../"
+    cards = "".join(f'<a class="card" href="{x["slug"]}/"><b>{x["emoji"]} {_pair_name(x, stocks)}</b><small>{_e(x["tag"])}</small>'
+                    f'<span>{_e(x["text"][0])}</span><span class="go">開始 PK →</span></a>' for x in PAIRS)
+    return _page(site, "vs/", p, "雙股 PK：0050 vs 0056、台積電 vs 鴻海，含息報酬比較 – 股市雲霄飛車",
+                 "0050 和 0056 誰比較好？台積電和鴻海誰漲得多？兩檔股票同時發車，含股利一起算，用雲霄飛車比報酬、比最大回檔。",
+                 "0050 0056 比較,股票比較,ETF比較,含息報酬,台積電鴻海,長榮陽明,存股比較",
+                 "雙股 PK", "兩檔同一天出發，把股利加回去再比，看誰跑得遠、誰跌得深。清單裡沒有的組合，回首頁填兩個代號就能比。",
+                 f'<div class="grid">{cards}</div>' + _more(p), [("股市雲霄飛車", ""), ("雙股 PK", "vs/")],
+                 [{"@context": "https://schema.org", "@type": "ItemList", "itemListElement": [
+                     {"@type": "ListItem", "position": i + 1, "name": _pair_name(x, stocks), "url": f'{site}vs/{x["slug"]}/'} for i, x in enumerate(PAIRS)]}])
 
 
 # ---------- 主題 ----------
@@ -444,6 +575,7 @@ def render_about(site, stocks):
             "<ol><li>選一檔股票或 ETF：熱門路線、自己輸入代號，或從<a href=\"" + p + "ride/\">經典名場面</a>挑一段歷史。</li>"
             "<li>選期間：近 3 個月到 10 年，或自訂起訖日期。</li>"
             "<li>按「發車！」。預設是自動觀賞，放著看就好；想挑戰可以切到遊戲模式，點畫面跳躍、撿金幣紅包、閃利空炸彈。</li>"
+            "<li>想比較兩檔？在「雙股 PK」填第二個代號，兩檔會同一天出發，含股利一起算。</li>"
             "<li>坐車時點下方小地圖，可以跳到任一天。</li>"
             "<li>到終點後選擇「一飛衝天」或「直接掉下去」，然後看結算：期間報酬、最大回檔、創新高次數、尖叫次數。</li></ol>"])
         + _sec("畫面上的東西代表什麼", [
@@ -453,7 +585,7 @@ def render_about(site, stocks):
             "<li><b>旗子</b>：創新高；<b>車廂變多</b>：有人追高上車；<b>車廂掉下去</b>：大跌時有人停損下車。</li>"
             "<li><b>除權息缺口</b>：單日變動超過漲跌幅限制，多半是除權息或減資，會特別標示，不算跌停。</li></ul>"])
         + _sec("資料從哪裡來", [
-            "股價來自 FinMind 與 Yahoo Finance 的公開台股資料，上市櫃股票清單來自 FinMind。資料在每個交易日收盤後更新，可能有延遲或錯誤。",
+            "股價來自 FinMind 與 Yahoo Finance 的公開台股資料，上市櫃股票清單來自 FinMind。熱門股票每個交易日傍晚更新一次，其他股票在你選到時才即時查詢，可能有延遲或錯誤。",
             "股票分割（例如 0050 在 2025 年的分割）會自動還原，避免軌道出現假的斷崖。期間超過三年時改用週資料，軌道比較平順。"])
         + _sec("AI 走勢推演怎麼算", [
             "用近期報酬估計波動度（EWMA），跑 600 條蒙地卡羅模擬，取未來 30 個交易日的中位數與 80% 區間，"
@@ -510,11 +642,11 @@ def render_privacy(site, stocks):
             "<ul><li>解鎖的成就、坐過的次數、猜對的次數、坐過哪些股票</li><li>遊戲模式的最高分</li><li>日間／夜間主題設定</li></ul>"
             "<p>想清除的話，清除瀏覽器的網站資料即可；用無痕模式時這些資料不會被保留。</p>"])
         + _sec("會連到哪些外部服務", [
-            "<ul><li><b>FinMind</b>：瀏覽器會直接向 FinMind 的公開 API 查詢股價，查詢內容只有股票代號和日期區間。</li>"
+            "<ul><li><b>FinMind</b>：熱門股票和經典名場面的股價放在本站；其他股票（或本站資料還沒更新時），瀏覽器會直接向 FinMind 的公開 API 查詢，查詢內容只有股票代號和日期區間。</li>"
             "<li><b>GitHub Pages 與 Cloudflare</b>：網站由它們代管與加速，它們可能依自己的政策記錄一般連線資訊（例如 IP 位址）以維持服務運作。</li>"
             "<li><b>SecTools.tw 連結</b>：點畫面中的彩蛋或推廣連結會開啟 SecTools.tw 旗下網站，網址帶有 utm 參數，用來知道是從股市雲霄飛車點過去的。</li></ul>"])
         + _sec("分享功能", [
-            "按「分享這趟」時，會用你裝置內建的分享功能或複製到剪貼簿，內容是這趟的網址與成績，由你自己決定要不要傳出去。"])
+            "按「分享這趟」或「成績圖卡」時，會用你裝置內建的分享功能、複製到剪貼簿或存成圖片，內容是這趟的網址與成績。圖卡在你的裝置上產生，不會上傳，由你自己決定要不要傳出去。"])
         + f'<p>相關說明：<a href="{p}about/">關於本站</a>・<a href="{p}disclaimer/">免責聲明</a></p>' + _more(p))
     return _page(site, "privacy/", p, "隱私權說明：免註冊、不收個資 – 股市雲霄飛車",
                  "股市雲霄飛車免註冊、不收集個人資料，成就與最高分只存在你的瀏覽器 localStorage。說明網站會連到哪些外部服務。",
@@ -525,7 +657,7 @@ def render_privacy(site, stocks):
 
 def _more(p):
     return (f'<h2>繼續逛</h2><ul class="links">'
-            f'<li><a href="{p}">🎢 首頁：自己選一檔發車</a></li><li><a href="{p}ride/">🎬 經典名場面</a></li>'
+            f'<li><a href="{p}">🎢 首頁：自己選一檔發車</a></li><li><a href="{p}ride/">🎬 經典名場面</a></li><li><a href="{p}vs/">⚔️ 雙股 PK</a></li>'
             f'<li><a href="{p}theme/">🗂️ 主題路線</a></li><li><a href="{p}industry/">📂 產業分類</a></li>'
             f'<li><a href="{p}learn/">📖 股市名詞小教室</a></li></ul>')
 
@@ -537,6 +669,9 @@ def extra_pages(template, site, stocks):
            "industry/": render_industry_index(site, stocks), "learn/": render_learn(site, stocks)}
     for r in RIDES:
         out[f'ride/{r["slug"]}/'] = render_ride(template, site, r["slug"], stocks)
+    out["vs/"] = render_vs_index(site, stocks)
+    for x in PAIRS:
+        out[f'vs/{x["slug"]}/'] = render_vs(template, site, x["slug"], stocks)
     for t in THEMES:
         out[f'theme/{t["slug"]}/'] = render_theme(site, t["slug"], stocks)
     for slug, _, raw in INDUSTRIES:

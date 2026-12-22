@@ -16,6 +16,7 @@
   --accent-text: #241400;
   --ai: #bf8cff;
   --stat: rgba(255, 255, 255, .06);
+  --bar: rgba(30, 32, 62, .96);
 }
 :root[data-theme="light"] {
   --bg: #dff1ff;
@@ -34,6 +35,7 @@
   --accent-text: #fff;
   --ai: #7d4dff;
   --stat: rgba(255, 255, 255, .5);
+  --bar: rgba(238, 246, 253, .96);
 }
 
 * { box-sizing: border-box; }
@@ -264,7 +266,7 @@ html.og #menu, html.og .topbar, html.og #toasts { display: none !important; }
 /* ===== 版面整理（UX）：每個元件固定區域，不互相覆蓋 ===== */
 .menu { padding-bottom: 0; }
 .menu .label { margin: 12px 0 6px; }
-.go-bar { position: sticky; bottom: 0; margin: 14px -28px 0; padding: 12px 28px 14px; background: linear-gradient(180deg, transparent, var(--glass-strong) 30%); z-index: 2; }
+.go-bar { position: sticky; bottom: 0; margin: 14px -28px 0; padding: 12px 28px 14px; background: linear-gradient(180deg, transparent, var(--bar) 16px); z-index: 2; }
 .go-bar .go { margin-top: 0; }
 .go-bar .msg { margin-top: 6px; min-height: 16px; }
 .about, .promo { margin-bottom: 4px; }
@@ -275,12 +277,12 @@ html.og #menu, html.og .topbar, html.og #toasts { display: none !important; }
 .hud-score small { color: var(--accent); font-weight: 700; font-size: 12px; }
 .scorecard { display: none !important; }
 
-.minimap { top: auto !important; bottom: 62px; left: 50%; transform: translateX(-50%); padding: 5px 8px; }
+.minimap { top: auto !important; bottom: 68px; left: 50%; transform: translateX(-50%); padding: 5px 8px; }
 .minimap canvas { width: min(420px, calc(100vw - 60px)) !important; height: 30px !important; }
-.commentary { top: auto !important; bottom: 112px; }
+.commentary { top: auto !important; bottom: 118px; }
 .commentary.show { transform: translateX(-50%) translateY(-4px); }
 .oracle { top: 142px; }
-.oracle.collapsed { width: auto; max-width: 280px; }
+.oracle.collapsed { width: auto; max-width: 340px; white-space: nowrap; }
 #toasts { top: auto; bottom: auto; left: 16px; transform: none; align-items: flex-start; top: 236px; }
 
 @media (max-width: 720px) {
@@ -365,3 +367,34 @@ body.summary-open .endchoice { display: none; }
 .legal { margin-top: 8px; font-size: 12px; color: var(--muted); text-align: center; }
 .legal a, .disclaimer a { color: var(--muted); text-decoration: underline; }
 .disclaimer a { margin-left: 4px; }
+
+/* ===== 雙股 PK ===== */
+.vsrow { margin-top: 8px; display: flex; gap: 8px; }
+.vsrow input { flex: 1; min-width: 0; }
+.vsrow button { flex: none; padding: 0 14px; border-radius: 12px; border: 1px solid var(--glass-border); background: var(--tint); color: var(--text); }
+.hud-vs { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--glass-border); font-size: 13px; font-variant-numeric: tabular-nums; }
+.vsbox { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 6px; }
+.vsbox > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 12px 14px; border-radius: 16px; background: var(--stat); border: 1px solid var(--glass-border); }
+.vsbox .win { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.vsbox b { font-size: 26px; font-variant-numeric: tabular-nums; }
+.vsbox small { color: var(--muted); }
+/* 成績圖卡 */
+.cardbox { margin-top: 14px; text-align: center; }
+.cardbox img { display: block; width: min(100%, 420px); margin: 0 auto; border-radius: 18px; }
+.cardsave { flex: 1; display: inline-flex; align-items: center; justify-content: center; padding: 12px; border-radius: 14px; border: 1px solid var(--glass-border); background: var(--tint); color: var(--text); font-weight: 600; text-decoration: none; }
+/* 說明區的報酬表 */
+.perf { overflow-x: auto; }
+.perf table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.perf th, .perf td { padding: 6px 8px; border-bottom: 1px solid var(--glass-border); text-align: right; white-space: nowrap; }
+.perf thead th { font-weight: 600; }
+.perf tbody th { text-align: left; font-weight: 500; }
+.perf .up { color: var(--up); } .perf .down { color: var(--down); }
+
+/* 左上資訊卡的高度會變（計分、PK、長名稱折行），下面的東西一律跟著它的實際底部排（--stock-bottom 由 app.js 量） */
+.oracle { top: 150px; }
+#toasts { top: calc(var(--stock-bottom, 224px) + 12px); }
+@media (max-width: 720px) {
+  .oracle { top: calc(var(--stock-bottom, 176px) + 8px); }
+  .oracle:not(.collapsed) { max-height: calc(100dvh - var(--stock-bottom, 176px) - 8px - 116px); white-space: normal; }
+  #toasts { top: auto; }
+}

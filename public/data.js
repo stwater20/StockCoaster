@@ -53,61 +53,148 @@ export const spanDays = (start, end) => (Date.parse(end) - Date.parse(start)) / 
 
 const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) || location.hostname.endsWith('.localhost');
 
-export async function loadStock(code, q) {
-  code = code.toUpperCase().replace(/\.TWO?$/, '');
-  const { start, end } = resolveDates(q);
-  if (spanDays(start, end) < 14) throw new Error('期間太短，至少選兩週');
-  const weekly = spanDays(start, end) > 3 * 366;
-  let j = null, lastErr = null;
+// ---------- 資料來源 ----------
+// 1. 經典名場面：期間固定，資料直接放在站上
+// 2. 熱門股：每個交易日傍晚的快照（snapshots.py），夠新就不必再問外部
+// 3. 其他：直接問 FinMind（每個 IP 每小時 300 次）；失敗時有舊快照就先用舊的
+const ROOT = new URL('./', import.meta.url);
+const getJSON = (path) => fetch(new URL(path, ROOT)).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${path} ${r.status}`))));
+const once = (fn) => { let p; return () => (p ||= fn()); };
+export const loadRides = once(() => getJSON('rides.json').catch(() => []));
+export const loadNames = once(() => getJSON('stocks.json').catch(() => ({})));
+const snapIndex = once(() => getJSON(`data/index.json?t=${Math.floor(Date.now() / 6e5)}`).catch(() => ({ built: {} })));
 
-  if (isLocal) {
-    try {
-      const r = await fetch(`/api/chart?code=${encodeURIComponent(code)}&start=${start}&end=${end}`);
-      const body = await r.json();
-      if (r.ok) j = body; else lastErr = new Error(body.error || r.statusText);
-      // Yahoo 早期資料缺很多（例如 0050 只到 2009），開頭差超過一個月就改抓 FinMind
-      if (j && j.points?.length && j.points[0].t * 1000 - Date.parse(start) > 35 * 864e5) j = null;
-    } catch (e) { lastErr = e; }
-  }
-  if (!j) {
-    try { j = await finmind(code, start, end, weekly); } catch (e) { lastErr = e; }
-  }
-  if (!j) {
-    if (lastErr instanceof TypeError) return simulate(code, start, end, weekly);
-    throw lastErr || new Error('查無資料');
-  }
-  j.code = code;
-  const name = KNOWN[code] || j.zhName || j.name;
-  j.zhName = name;
-  j.displayName = `${name} ${code}`;
-  j.start = start; j.end = end;
-  j.simulated = false;
-  return j;
+// 最近一次「資料應該已經更新」的時間：平日 18:30（台北），跟 snapshots.py 的 last_update 同一條規則
+export function lastUpdate(now = Date.now()) {
+  const t = new Date(now + 8 * 3600e3); // 用 UTC 欄位當台北時間
+  t.setUTCHours(18, 30, 0, 0);
+  while (t.getTime() - 8 * 3600e3 > now || [0, 6].includes(t.getUTCDay())) t.setUTCDate(t.getUTCDate() - 1);
+  return (t.getTime() - 8 * 3600e3) / 1000;
 }
 
-async function finmind(code, start, end, weekly) {
-  const base = 'https://api.finmindtrade.com/api/v4/data';
-  const r = await fetch(`${base}?dataset=TaiwanStockPrice&data_id=${encodeURIComponent(code)}&start_date=${start}&end_date=${end}`);
-  const body = await r.json();
-  if (!r.ok || body.status !== 200) throw new Error(body.msg?.includes('limit') ? '資料源今天被問太多次了，稍後再試' : `抓不到 ${code}：${body.msg || r.status}`);
-  let pts = body.data.filter((d) => d.close > 0).map((d) => ({
-    t: Date.parse(d.date + 'T13:30:00+08:00') / 1000, o: d.open, h: d.max, l: d.min, c: d.close, v: d.Trading_Volume,
-  }));
+const stamp = (date) => Date.parse(date + 'T13:30:00+08:00') / 1000;
+const point = (t, c, v) => ({ t, o: c, h: c, l: c, c, v });
+
+export function unpack(s) {
+  let t = stamp(s.base);
+  return s.c.map((c, i) => point((t += s.d[i] * 86400), c, s.v[i] * 1000));
+}
+
+async function snapshot(code, start, end) {
+  const ride = (await loadRides()).find((r) => r.code === code && r.start === start && r.end === end);
+  if (ride) return { ...(await getJSON(`data/ride-${ride.slug}.json`)), fresh: true };
+  const built = (await snapIndex()).built[code];
+  if (!built) return null;
+  const s = await getJSON(`data/${code}.json?v=${built}`);
+  // 快照只有十年；想看更早的期間要問 FinMind（除非這檔本來就是十年內才上市）
+  const covers = start >= s.base || spanDays(s.base, new Date(built * 1000).toISOString().slice(0, 10)) < 3640;
+  return covers ? { ...s, fresh: built >= lastUpdate() || end <= s.last } : null;
+}
+
+class DataError extends Error {}
+const BUSY = '股價資料源現在太多人在問，最多等一小時就會恢復。熱門路線和經典名場面不受影響，可以先坐那些';
+async function ask(dataset, code, start, end) {
+  const r = await fetch(`https://api.finmindtrade.com/api/v4/data?dataset=${dataset}&data_id=${encodeURIComponent(code)}&start_date=${start}&end_date=${end}`);
+  const body = await r.json().catch(() => ({}));
+  if (r.status === 402 || /limit/i.test(body.msg || '')) throw new DataError(BUSY);
+  if (!r.ok || body.status !== 200) throw new DataError(`抓不到 ${code}：${body.msg || r.status}`);
+  return body.data;
+}
+async function finmind(code, start, end, adj) {
+  const [rows, div, red] = await Promise.all([
+    ask('TaiwanStockPrice', code, start, end),
+    adj ? ask('TaiwanStockDividendResult', code, start, end) : [],
+    adj && !code.startsWith('00') ? ask('TaiwanStockCapitalReductionReferencePrice', code, start, end) : [],
+  ]);
+  const ev = div.filter((d) => d.before_price > 0 && d.after_price > 0).map((d) => [d.date, d.after_price / d.before_price])
+    .concat(red.filter((d) => d.PostReductionReferencePrice > 0 && d.ClosingPriceonTheLastTradingDay > 0)
+      .map((d) => [d.date, d.PostReductionReferencePrice / d.ClosingPriceonTheLastTradingDay]));
+  return { name: KNOWN[code] || (await loadNames())[code], points: rows.filter((d) => d.close > 0).map((d) => point(stamp(d.date), d.close, d.Trading_Volume)), ev };
+}
+
+// adj：還原權息（把股利加回去），雙股 PK 用
+const cache = new Map();
+export function loadStock(code, q) {
+  code = code.toUpperCase().replace(/\.TWO?$/, '');
+  const { start, end } = resolveDates(q);
+  const key = [code, start, end, !!q.adj].join('|');
+  if (!cache.has(key)) {
+    const p = fetchStock(code, start, end, !!q.adj);
+    cache.set(key, p);
+    p.then((d) => { if (d.stale || d.simulated) cache.delete(key); }, () => cache.delete(key)); // 只記住完整的結果
+  }
+  return cache.get(key);
+}
+
+async function fetchStock(code, start, end, adj) {
+  if (spanDays(start, end) < 14) throw new Error('期間太短，至少選兩週');
+  const weekly = spanDays(start, end) > 3 * 366;
+  const done = (o) => ({ code, start, end, zhName: o.name, displayName: `${o.name} ${code}`, simulated: false, interval: weekly ? '1wk' : '1d', ...o });
+
+  if (isLocal && !adj) {
+    try {
+      const r = await fetch(`/api/chart?code=${encodeURIComponent(code)}&start=${start}&end=${end}`);
+      const j = r.ok ? await r.json() : null;
+      // Yahoo 早期資料缺很多（例如 0050 只到 2009），開頭差超過一個月就改用其他來源
+      if (j?.points?.length && j.points[0].t * 1000 - Date.parse(start) < 35 * 864e5) return done({ points: j.points, name: KNOWN[code] || j.name });
+    } catch { /* 沒開 server.py 就往下走 */ }
+  }
+
+  const snap = await snapshot(code, start, end).catch(() => null);
+  let raw = snap?.fresh ? { ...snap, points: unpack(snap) } : null;
+  if (!raw) {
+    try { raw = await finmind(code, start, end, adj); } catch (e) {
+      if (snap) raw = { ...snap, points: unpack(snap), stale: true };
+      else if (e instanceof DataError) throw e;
+      else if (isLocal) return simulate(code, start, end, weekly);
+      // 超過查詢上限時對方不帶 CORS 標頭，瀏覽器只看得到「連線失敗」，所以有網路就當作忙線
+      else throw new Error(globalThis.navigator?.onLine === false ? '你好像斷線了，接回網路再試一次' : BUSY);
+    }
+  }
+  const from = stamp(start) - 43200, to = stamp(end) + 43200;
+  let pts = raw.points.filter((p) => p.t >= from && p.t <= to);
   if (pts.length < 10) throw new Error(`${code} 在這段期間的交易資料太少（可能代號不存在）`);
+  if (adj) pts = applyEvents(pts, raw.ev);
   pts = adjustSplits(pts);
   if (weekly) pts = toWeekly(pts);
-  let name = KNOWN[code];
-  if (!name) {
-    try {
-      const ir = await fetch(`${base}?dataset=TaiwanStockInfo&data_id=${encodeURIComponent(code)}`);
-      name = (await ir.json()).data?.[0]?.stock_name;
-    } catch { /* 名稱拿不到就算了 */ }
+  return done({ points: pts, name: KNOWN[code] || raw.name || code, stale: raw.stale ? raw.last : '' });
+}
+
+// 雙股 PK：對齊到兩檔都有資料的那天，對手的收盤價對應到主角的每一個交易日
+export async function loadPair(code, vs, q) {
+  const [a, b] = await Promise.all([loadStock(code, { ...q, adj: true }), loadStock(vs, { ...q, adj: true })]);
+  if (a.simulated || b.simulated) throw new Error('PK 需要連線抓資料，檢查一下網路再試一次');
+  return pairUp(a, b);
+}
+export function pairUp(a, b) {
+  const from = Math.max(a.points[0].t, b.points[0].t) - 43200;
+  const pts = a.points.filter((p) => p.t >= from);
+  if (pts.length < 10) throw new Error(`${a.displayName} 和 ${b.displayName} 重疊的交易日太少，換個期間試試`);
+  let j = 0;
+  const closes = pts.map((p) => {
+    while (j + 1 < b.points.length && b.points[j + 1].t <= p.t + 43200) j++;
+    return b.points[j].c;
+  });
+  const late = Math.abs(a.points[0].t - b.points[0].t) > 20 * 86400 ? (a.points[0].t > b.points[0].t ? a : b).zhName : '';
+  return { ...a, points: pts, stale: a.stale || b.stale, rival: { code: b.code, name: b.zhName, closes, late } };
+}
+
+// 還原權息：除權息／減資那天之前的股價，全部乘上「參考價 ÷ 前一天收盤」
+export function applyEvents(pts, ev) {
+  const list = [...ev].map(([d, k]) => [stamp(d) - 43200, k]).sort((x, y) => y[0] - x[0]);
+  const out = pts.map((p) => ({ ...p }));
+  let m = 1, k = 0;
+  for (let i = out.length - 1; i >= 0; i--) {
+    // 停牌後才恢復交易的情況也適用：事件日之前的都要乘
+    while (k < list.length && out[i].t < list[k][0]) { if (i < out.length - 1) m *= list[k][1]; k++; }
+    const p = out[i];
+    p.o *= m; p.h *= m; p.l *= m; p.c *= m;
   }
-  return { symbol: code, name: name || code, zhName: name, interval: weekly ? '1wk' : '1d', points: pts };
+  return out;
 }
 
 // 台股漲跌幅 10%，單日超出 ±40% 幾乎一定是分割／合併，往前還原
-function adjustSplits(pts) {
+export function adjustSplits(pts) {
   let m = 1;
   const out = pts.map((p) => ({ ...p }));
   for (let i = out.length - 1; i > 0; i--) {

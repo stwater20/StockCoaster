@@ -15,6 +15,7 @@ import time
 
 import content
 import seo
+import snapshots
 
 # 模組 import：from './x.js' → from './x.js?v=版本'
 IMPORT_RE = re.compile(r"(from\s+)(['\"])\./([\w-]+\.js)\2")
@@ -50,6 +51,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--site-url", default=seo.SITE_DEFAULT)
     ap.add_argument("--out", default="_site")
+    ap.add_argument("--snapshots", action="store_true", help="抓熱門股快照（需要連線，CI 用）")
     a = ap.parse_args()
     site = a.site_url if a.site_url.endswith("/") else a.site_url + "/"
     out = a.out
@@ -71,6 +73,7 @@ def main():
                 f.write(js)
 
     stocks = seo.load_stocks(refresh=True)
+    content.SNAPS = snapshots.build(out, site, stocks) if a.snapshots else {}
     tpl = seo.read_template()
     tpl = tpl.replace('href="style.css"', f'href="style.css?v={ver}"').replace('src="app.js"', f'src="app.js?v={ver}"')
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
@@ -96,7 +99,7 @@ def main():
         json.dump({c: v["name"] for c, v in stocks.items()}, f, ensure_ascii=False, separators=(",", ":"))
 
     today = datetime.date.today().isoformat()
-    urls = [(site, "1.0")] + [(site + p, "0.8" if p.count("/") == 1 or p.startswith(("ride/", "theme/")) else "0.5") for p in extras] + [(f"{site}{c}/", "0.9" if c in seo.POPULAR else "0.6") for c in stocks]
+    urls = [(site, "1.0")] + [(site + p, "0.8" if p.count("/") == 1 or p.startswith(("ride/", "theme/", "vs/")) else "0.5") for p in extras] + [(f"{site}{c}/", "0.9" if c in seo.POPULAR else "0.6") for c in stocks]
     with open(os.path.join(out, "sitemap.xml"), "w", encoding="utf-8") as f:
         f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n')
         for u, p in urls:

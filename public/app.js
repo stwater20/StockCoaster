@@ -1,4 +1,5 @@
-import { PRESETS, KNOWN, RANGES, loadStock, resolveDates, spanDays } from './data.js';
+import { PRESETS, KNOWN, RANGES, loadStock, loadPair, loadRides, loadNames, resolveDates, spanDays } from './data.js';
+import { drawCard } from './card.js';
 import { drawBackground } from './bg.js';
 import { placeItems, collide, drawItems, popText, drawFloats, JUMP_V, JUMP_G } from './game.js';
 import { LINKS, draw101, drawTemple, drawStore, drawBoba, drawLanterns, drawGacha, drawParking, drawNoodle, drawGas, drawBillboard } from './taiwan.js';
@@ -24,7 +25,7 @@ const LEADPX = 70, TAILPX = 90, PAD = 260;
 const HORIZON = 30;
 const G = 9.8;
 
-const ui = { code: '2330', range: '1y', start: '', end: '', pax: '🐻', guess: 'skip', spd: 1, moon: false, mode: 'auto' };
+const ui = { code: '2330', vs: '', range: '1y', start: '', end: '', pax: '🐻', guess: 'skip', spd: 1, moon: false, mode: 'auto' };
 const APP_ROOT = new URL('./', import.meta.url);
 const CODE_RE = /^[0-9A-Z]{4,6}$/;
 let NAMES = { ...KNOWN };
@@ -35,6 +36,8 @@ let NAMES = { ...KNOWN };
   const seg = decodeURIComponent(location.pathname.slice(APP_ROOT.pathname.length).split('/')[0] || '').toUpperCase();
   const code = (document.documentElement.dataset.code || q.get('code') || seg || '').toUpperCase();
   if (CODE_RE.test(code)) ui.code = code;
+  const vs = (document.documentElement.dataset.vs || q.get('vs') || '').toUpperCase();
+  if (CODE_RE.test(vs) && vs !== ui.code) ui.vs = vs;
   const r = q.get('range');
   if (r && (RANGES[r] || r === 'custom')) ui.range = r;
   const re = /^\d{4}-\d{2}-\d{2}$/;
@@ -42,12 +45,15 @@ let NAMES = { ...KNOWN };
   if (re.test(ds.start || '') && re.test(ds.end || '')) { ui.range = 'custom'; ui.start = ds.start; ui.end = ds.end; }
   if (re.test(q.get('start') || '') && re.test(q.get('end') || '')) { ui.range = 'custom'; ui.start = q.get('start'); ui.end = q.get('end'); }
 })();
-const rangeKey = () => `${ui.code}|${ui.range}|${ui.range === 'custom' ? ui.start + '~' + ui.end : ''}`;
+const rangeKey = () => `${ui.code}|${ui.range}|${ui.range === 'custom' ? ui.start + '~' + ui.end : ''}${ui.vs ? '|vs' + ui.vs : ''}`;
 const RIDE_PAGE = (() => { const d = document.documentElement.dataset; return d.ride ? `${d.code}|${d.start}|${d.end}` : ''; })();
 function shareURL() {
   // 還停在名場面頁原本的設定 → 分享名場面網址
-  if (RIDE_PAGE && ui.range === 'custom' && `${ui.code}|${ui.start}|${ui.end}` === RIDE_PAGE) return new URL(`ride/${document.documentElement.dataset.ride}/`, APP_ROOT).href;
+  if (RIDE_PAGE && !ui.vs && ui.range === 'custom' && `${ui.code}|${ui.start}|${ui.end}` === RIDE_PAGE) return new URL(`ride/${document.documentElement.dataset.ride}/`, APP_ROOT).href;
+  const page = document.documentElement.dataset;
+  if (page.pair && ui.range === '1y' && ui.code === page.code && ui.vs === page.vs) return new URL(`vs/${page.pair}/`, APP_ROOT).href;
   const u = new URL(`${ui.code}/`, APP_ROOT);
+  if (ui.vs) u.searchParams.set('vs', ui.vs);
   if (ui.range === 'custom') { u.searchParams.set('start', ui.start); u.searchParams.set('end', ui.end); }
   else if (ui.range !== '1y') u.searchParams.set('range', ui.range);
   return u.href;
@@ -64,7 +70,7 @@ function syncPreviewURL(data) {
   if (location.href !== url) {
     try { history.replaceState(history.state, '', url); } catch { /* file:// 之類 */ }
   }
-  document.title = original ? ENTRY_TITLE : `${data.zhName || data.code}（${data.code}）股價雲霄飛車｜StockCoaster`;
+  document.title = original ? ENTRY_TITLE : data.rival ? `${data.zhName} vs ${data.rival.name}：誰漲得多？｜股市雲霄飛車` : `${data.zhName || data.code}（${data.code}）股價雲霄飛車｜StockCoaster`;
 }
 
 let mode = 'menu';
@@ -142,7 +148,15 @@ function buildTrack(data) {
   const pred = predict(pts, HORIZON);
   const closes = pts.map((p) => p.c).concat(pred.path.slice(1));
   const T = closes.length;
-  const lo = Math.min(...closes), hi = Math.max(...closes);
+  // 雙股 PK：對手從同一個高度出發，過了今天也照自己的 AI 推演往下走
+  let rival = null;
+  if (data.rival) {
+    const rc = data.rival.closes, k = closes[0] / rc[0];
+    const rp = predict(pts.map((p, i) => ({ t: p.t, c: rc[i] })), HORIZON);
+    rival = { ...data.rival, norm: rc.concat(rp.path.slice(1)).map((c) => c * k), pax: [ui.pax, ui.moon ? '🚀' : ''].includes('🐸') ? '🐧' : '🐸' };
+  }
+  const every = rival ? closes.concat(rival.norm) : closes;
+  const lo = Math.min(...every), hi = Math.max(...every);
   const yOf = (p) => TOP + (1 - (p - lo) / (hi - lo || 1)) * RANGE;
   const dx = clamp(Math.round(2600 / N), 6, 16); // 每個交易日的寬度：拉長一點，坡度才不會太陡
   const X0 = PAD + LEADPX;
@@ -159,30 +173,35 @@ function buildTrack(data) {
   }
 
   // 每一像素欄的軌道高度（Catmull-Rom 平滑）
-  const dayY = closes.map(yOf);
-  const ys = new Float32Array(worldW);
-  for (let x = 0; x < worldW; x++) {
-    if (x <= X0) { ys[x] = dayY[0]; continue; }
-    if (x >= Xend) { ys[x] = dayY[T - 1]; continue; }
-    const u = (x - X0) / dx, i = Math.floor(u), f = u - i;
-    const p0 = dayY[Math.max(0, i - 1)], p1 = dayY[i], p2 = dayY[Math.min(T - 1, i + 1)], p3 = dayY[Math.min(T - 1, i + 2)];
-    ys[x] = 0.5 * (2 * p1 + (-p0 + p2) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f * f + (-p0 + 3 * p1 - 3 * p2 + p3) * f * f * f);
-  }
-  // 平滑兩次（移動平均），把單日尖刺磨圓，避免太陡、車子抖動
   const r = Math.max(2, Math.round(dx * 0.7));
-  for (let pass = 0; pass < 2; pass++) {
-    const src = ys.slice();
-    for (let x = X0 + 1; x < Xend; x++) {
-      let sum = 0, n = 0;
-      for (let k = -r; k <= r; k++) { sum += src[clamp(x + k, X0, Xend)]; n++; }
-      ys[x] = sum / n;
+  const railOf = (prices) => {
+    const dayY = prices.map(yOf);
+    const ys = new Float32Array(worldW);
+    for (let x = 0; x < worldW; x++) {
+      if (x <= X0) { ys[x] = dayY[0]; continue; }
+      if (x >= Xend) { ys[x] = dayY[T - 1]; continue; }
+      const u = (x - X0) / dx, i = Math.floor(u), f = u - i;
+      const p0 = dayY[Math.max(0, i - 1)], p1 = dayY[i], p2 = dayY[Math.min(T - 1, i + 1)], p3 = dayY[Math.min(T - 1, i + 2)];
+      ys[x] = 0.5 * (2 * p1 + (-p0 + p2) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f * f + (-p0 + 3 * p1 - 3 * p2 + p3) * f * f * f);
     }
-  }
+    // 平滑兩次（移動平均），把單日尖刺磨圓，避免太陡、車子抖動
+    for (let pass = 0; pass < 2; pass++) {
+      const src = ys.slice();
+      for (let x = X0 + 1; x < Xend; x++) {
+        let sum = 0, n = 0;
+        for (let k = -r; k <= r; k++) { sum += src[clamp(x + k, X0, Xend)]; n++; }
+        ys[x] = sum / n;
+      }
+    }
+    return ys;
+  };
+  const ys = railOf(closes);
+  if (rival) rival.ys = railOf(rival.norm);
   const S = new Float64Array(worldW);
   for (let x = 1; x < worldW; x++) S[x] = S[x - 1] + Math.hypot(1, ys[x] - ys[x - 1]) * MPP;
 
   track = {
-    data, pred, N, T, closes, times, lo, hi, dx, X0, Xend, Xtoday, worldW, ys, S, weekly, yOf,
+    data, pred, N, T, closes, times, lo, hi, dx, X0, Xend, Xtoday, worldW, ys, S, weekly, yOf, rival,
     sStart: S[PAD + 24], sEnd: S[Xend], sStop: S[worldW - PAD - 20],
   };
   track.canvas = renderWorld(track);
@@ -277,6 +296,17 @@ function renderWorld(tr) {
     const at = (arr) => arr[Math.min(i, HORIZON)] + (arr[Math.min(i + 1, HORIZON)] - arr[Math.min(i, HORIZON)]) * f;
     const y1 = clamp(Math.round(yOf(at(pred.bands.p90))), 4, GROUND - 2), y2 = clamp(Math.round(yOf(at(pred.bands.p10))), 4, GROUND - 2);
     for (let y = y1; y <= y2; y++) if (((x + y) & 1) === 0) g.fillRect(x, y, 1, 1);
+  }
+
+  // PK 對手的路線：藍色虛線
+  if (tr.rival) {
+    let p = Math.round(tr.rival.ys[X0]);
+    for (let x = X0; x <= Xend; x++) {
+      const y = Math.round(tr.rival.ys[x]);
+      g.fillStyle = x > Xtoday ? 'rgba(56,182,255,.45)' : dark ? '#4cc9ff' : '#0a7fd1';
+      if (x % 6 < 4) g.fillRect(x, Math.min(p, y), 1, Math.abs(p - y) + 2);
+      p = y;
+    }
   }
 
   // 軌道：紅漲綠跌、AI 段紫色
@@ -456,6 +486,17 @@ function drawTrain(camX) {
   const s = ride ? ride.s : track.sStart;
   const me = ui.moon ? '🚀' : ui.pax;
   const cars = ride ? ride.cars : [me, me, me];
+  if (track.rival && !ride?.outro) { // PK 對手：同一天、自己的高度
+    const x = xAtS(s), xi = clamp(Math.round(x), 6, track.worldW - 7), g = track.rival.ys;
+    const px = Math.round(x - camX), py = Math.round(g[xi] + offY);
+    ctx.save();
+    ctx.globalAlpha = 0.92;
+    ctx.translate(px, py);
+    ctx.rotate(Math.atan2(g[xi + 6] - g[xi - 6], 12));
+    ctx.drawImage(carSprite(track.rival.pax, true), -7, -15);
+    ctx.restore();
+    if (Math.abs(g[xi] - track.ys[xi]) > 18) drawText(ctx, track.rival.code, px - (textWidth(track.rival.code) >> 1), py + 5, theme === 'dark' ? '#4cc9ff' : '#0a6ab0', 1, TH().labelShadow);
+  }
   for (let k = cars.length - 1; k >= 0; k--) {
     const pax = k === 0 ? me : cars[k];
     const x = xAtS(Math.max(0, s - k * 9.5));
@@ -495,6 +536,10 @@ function drawMinimap() {
   mctx.clearRect(0, 0, Wm, Hm);
   const { closes, N, T, lo, hi } = track;
   const y = (p) => Math.round(2 + (1 - (p - lo) / (hi - lo || 1)) * (Hm - 5));
+  if (track.rival) {
+    mctx.fillStyle = theme === 'dark' ? '#4cc9ff' : '#0a7fd1';
+    for (let x = 0; x < Wm; x++) mctx.fillRect(x, y(track.rival.norm[Math.min(T - 1, Math.round((x / (Wm - 1)) * (T - 1)))]), 1, 1);
+  }
   let py = y(closes[0]);
   for (let x = 0; x < Wm; x++) {
     const i = Math.min(T - 1, Math.round((x / (Wm - 1)) * (T - 1)));
@@ -541,20 +586,24 @@ function buildMenu() {
         [...$('rangeSeg').children].forEach((x) => x.classList.toggle('on', x.dataset.v === '1y'));
         $('dateRow').classList.add('hidden');
       }
-      ui.code = p.code; $('codeInput').value = ''; syncChips(); preview();
+      ui.code = p.code; $('codeInput').value = '';
+      if (ui.vs === ui.code) setVs('');
+      syncChips(); preview();
     };
     b.dataset.code = p.code;
     chips.appendChild(b);
   });
   // 經典名場面：一鍵套用代號 + 固定期間
-  fetch(new URL('rides.json', APP_ROOT)).then((r) => (r.ok ? r.json() : [])).then((list) => {
+  loadRides().then((list) => {
     const box = $('rideChips');
     list.forEach((r) => {
       const b = document.createElement('button');
       b.className = 'chip';
       b.dataset.ride = `${r.code}|${r.start}|${r.end}`;
-      b.innerHTML = `${r.emoji} ${r.short} <small>${r.code}</small>`;
+      b.textContent = `${r.emoji} ${r.short}`;
+      b.title = `${r.code}　${r.start} → ${r.end}`;
       b.onclick = () => {
+        setVs('');
         ui.code = r.code; ui.range = 'custom'; ui.start = r.start; ui.end = r.end;
         $('codeInput').value = PRESETS.some((p) => p.code === r.code) ? '' : r.code;
         [...$('rangeSeg').children].forEach((x) => x.classList.toggle('on', x.dataset.v === 'custom'));
@@ -571,11 +620,34 @@ function buildMenu() {
     Object.entries(NAMES).forEach(([c, n]) => { const o = document.createElement('option'); o.value = c; o.label = n; dl.appendChild(o); });
   };
   fill();
-  fetch(new URL('stocks.json', APP_ROOT)).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) { NAMES = { ...j, ...KNOWN }; fill(); } }).catch(() => {});
+  loadNames().then((j) => { NAMES = { ...j, ...KNOWN }; fill(); });
   $('codeInput').addEventListener('change', (e) => {
     const v = e.target.value.trim().toUpperCase();
-    if (v) { ui.code = v.split(/\s/)[0]; syncChips(); preview(); }
+    if (!v) return;
+    ui.code = v.split(/\s/)[0];
+    if (ui.vs === ui.code) setVs('');
+    syncChips(); preview();
   });
+  // 雙股 PK：快速組合 + 自己填第二檔
+  DUELS.forEach(([a, b, label]) => {
+    const el = document.createElement('button');
+    el.className = 'chip';
+    el.dataset.duel = `${a}|${b}`;
+    el.textContent = label;
+    el.onclick = () => {
+      if (el.classList.contains('on')) setVs('');
+      else { ui.code = a; $('codeInput').value = PRESETS.some((p) => p.code === a) ? '' : a; setVs(b); }
+      syncChips(); preview();
+    };
+    $('duelChips').appendChild(el);
+  });
+  $('vsInput').addEventListener('change', (e) => {
+    const v = e.target.value.trim().toUpperCase().split(/\s/)[0];
+    if (v && v === ui.code) { $('menuMsg').textContent = '😵 自己跟自己比沒有輸贏，換一檔當對手'; e.target.value = ui.vs; return; }
+    setVs(v); syncChips(); preview();
+  });
+  $('vsClear').onclick = () => { setVs(''); syncChips(); preview(); };
+  setVs(ui.vs);
   const pax = $('paxSeg');
   PAX.forEach((p) => {
     const b = document.createElement('button');
@@ -622,7 +694,15 @@ function seg(id, fn) {
     fn(b.dataset.v);
   });
 }
+// 選單上的快速 PK 組合（完整清單在 /vs/）
+const DUELS = [['0050', '0056', '0050 vs 0056'], ['2330', '2317', '台積電 vs 鴻海'], ['2603', '2609', '長榮 vs 陽明'], ['00878', '00919', '00878 vs 00919']];
+function setVs(code) {
+  ui.vs = code;
+  $('vsInput').value = code;
+  $('vsClear').classList.toggle('hidden', !code);
+}
 function syncChips() {
+  [...$('duelChips').children].forEach((b) => b.classList.toggle('on', b.dataset.duel === `${ui.code}|${ui.vs}`));
   const rk = ui.range === 'custom' ? `${ui.code}|${ui.start}|${ui.end}` : '';
   const onRide = [...$('rideChips').children].some((b) => b.dataset.ride === rk);
   [...$('presetChips').children].forEach((b) => b.classList.toggle('on', !onRide && b.dataset.code === ui.code));
@@ -631,15 +711,20 @@ function syncChips() {
 
 async function preview() {
   const tok = ++previewToken;
-  $('menuMsg').textContent = `正在鋪 ${ui.code} 的軌道…`;
+  $('menuMsg').textContent = `正在鋪 ${ui.code}${ui.vs ? ' 和 ' + ui.vs : ''} 的軌道…`;
   try {
-    const d = await loadStock(ui.code, { range: ui.range, start: ui.start, end: ui.end });
+    const q = { range: ui.range, start: ui.start, end: ui.end };
+    const d = await (ui.vs ? loadPair(ui.code, ui.vs, q) : loadStock(ui.code, q));
     if (tok !== previewToken) return null;
     buildTrack(d);
     track.key = rangeKey();
     syncPreviewURL(d);
     const r = d.points[d.points.length - 1].c / d.points[0].c - 1;
-    $('menuMsg').innerHTML = `${d.displayName}：${d.points.length} 個${d.interval === '1wk' ? '週' : '交易日'}，期間 <span class="${cls(r)}">${fmtPct(r)}</span>${d.simulated ? '　⚠️ 連不到資料源，使用模擬軌道（請用 python3 server.py 啟動）' : ''}`;
+    const len = `${d.points.length} ${d.interval === '1wk' ? '週' : '個交易日'}`;
+    const old = d.stale ? `　⏳ 資料源忙線，先用 ${d.stale} 的資料` : d.simulated ? '　⚠️ 本機連不到資料源，這是模擬軌道' : '';
+    if (d.rival) {
+      $('menuMsg').innerHTML = `⚔️ ${d.zhName} vs ${d.rival.name}：${len}，含股利一起算。發車後揭曉${d.rival.late ? `（${d.rival.late}比較晚上市，從 ${fmtDate(d.points[0].t)} 開始比）` : ''}${old}`;
+    } else $('menuMsg').innerHTML = `${d.displayName}：${len}，期間 <span class="${cls(r)}">${fmtPct(r)}</span>${old}`;
     return track;
   } catch (e) {
     if (tok === previewToken) $('menuMsg').textContent = '😵 ' + e.message;
@@ -661,7 +746,7 @@ function unlock(id) {
   if (!a) return;
   ride?.newAch.push(a);
   sfx.chime();
-  toast(a.ico, `成就解鎖：${a.name}`, a.desc);
+  if (!document.body.classList.contains('summary-open')) toast(a.ico, `成就解鎖：${a.name}`, a.desc); // 結算面板開著時不跳，免得蓋住內容
   renderAch();
 }
 function renderAch() {
@@ -732,13 +817,15 @@ function beginRide() {
   $('hud').classList.remove('hidden');
   $('btnHome').classList.remove('hidden');
   setPauseBtn(false);
-  $('hudName').textContent = track.data.displayName;
+  $('hudName').textContent = track.data.displayName + (track.rival ? '・還原價' : '');
   renderOracle();
   if (new Date().getHours() < 5) unlock('night');
   if (store.addPax(ui.pax) >= PAX.length) unlock('allpax');
   $('scoreCard').classList.toggle('hidden', !ride.game);
   updateScoreHUD();
-  if (ride.game) say('🎮 點畫面／空白鍵跳躍（可二段跳）：吃 🪙 金幣和 🧧 紅包，跳過 💣 利空炸彈！', 4500, true);
+  $('vsCard').classList.toggle('hidden', !track.rival);
+  if (track.rival) { ride.lead = 0; unlock('duel'); say(`⚔️ ${track.data.zhName} vs ${track.rival.name}，同一天出發！藍色虛線是對手的路線${ride.game ? '。點畫面跳躍，吃金幣、躲炸彈' : ''}`, 3600, true); }
+  else if (ride.game) say('🎮 點畫面／空白鍵跳躍（可二段跳）：吃 🪙 金幣和 🧧 紅包，跳過 💣 利空炸彈！', 4500, true);
   else say(`🎢 ${track.data.displayName}，${fmtDate(track.times[0])} 出發！點下方小地圖可以跳到任一天`, 3200, true);
 }
 
@@ -815,6 +902,12 @@ function renderOracle() {
       <div class="tiny">600 條蒙地卡羅模擬＋均線、RSI、動能。統計推估，不是預測保證，也不構成投資建議。</div>
     </div>`;
 }
+// 左上資訊卡高度會變，把實際底部交給 CSS，下方元件才不會疊上去
+const stockCard = document.querySelector('.hud-card.stock');
+const placeHUD = () => { const b = stockCard.getBoundingClientRect(); if (b.height) document.documentElement.style.setProperty('--stock-bottom', `${Math.ceil(b.bottom)}px`); };
+if (window.ResizeObserver) new ResizeObserver(placeHUD).observe(stockCard);
+addEventListener('resize', placeHUD);
+
 $('oracleMini').onclick = () => {
   const open = $('oracleMini').classList.toggle('collapsed') === false;
   if (open) $('achPanel').classList.add('hidden');
@@ -845,6 +938,15 @@ function onNewDay(d) {
   const ret = price / closes[0] - 1;
   $('hudRet').textContent = fmtPct(ret, 1);
   $('hudRet').className = cls(ret);
+  if (track.rival) {
+    const gap = (price - track.rival.norm[dd]) / closes[0]; // 差幾個百分點的報酬
+    $('vsCard').innerHTML = `⚔️ ${Math.abs(gap) < 0.0005 ? `跟${track.rival.name}平手` : `${gap > 0 ? '領先' : '落後'}${track.rival.name}`} <b class="${cls(gap)}">${(Math.abs(gap) * 100).toFixed(1)}%</b>`;
+    const lead = gap > 0.01 ? 1 : gap < -0.01 ? -1 : ride.lead;
+    if (dd < N && lead !== ride.lead) {
+      if (ride.lead) say(lead > 0 ? pick([`🏁 超車！${track.data.zhName}衝到前面了`, `💨 ${track.data.zhName}後來居上，換${track.rival.name}吃灰塵`]) : pick([`😱 被${track.rival.name}超車了！`, `🫠 ${track.rival.name}從旁邊呼嘯而過`]), 2600, true);
+      ride.lead = lead;
+    }
+  }
 
   if (dd >= N) {
     if (!ride.inFuture) {
@@ -861,8 +963,7 @@ function onNewDay(d) {
     if (chg <= -0.095) unlock('limitdown');
     if (chg >= 0.095) unlock('limitup');
   }
-  ride.bestDay = Math.max(ride.bestDay, chg);
-  ride.worstDay = Math.min(ride.worstDay, chg);
+  if (!gap) { ride.bestDay = Math.max(ride.bestDay, chg); ride.worstDay = Math.min(ride.worstDay, chg); }
 
   if (price > ride.runMax) {
     ride.runMax = price;
@@ -883,7 +984,7 @@ function onNewDay(d) {
   }
   ride.maxDD = Math.min(ride.maxDD, price / ride.runMax - 1);
 
-  if (chg <= (weekly ? -0.06 : -0.03) && ride.cars.length > 1) dropCar(chg);
+  if (!gap && chg <= (weekly ? -0.06 : -0.03) && ride.cars.length > 1) dropCar(chg);
   const ahead = Math.min(N - 1, dd + 6);
   const fwd = closes[ahead] / price - 1;
   const u = weekly ? '週' : '日';
@@ -1076,6 +1177,7 @@ function jumpToDay(d) {
   ride.runMax = Math.max(...closes.slice(0, Math.min(d, N - 1) + 1));
   ride.inFuture = d >= N ? ride.inFuture : false;
   fallen.length = 0;
+  ride.jumped = true;
   unlock('timewarp');
   say(d >= N ? '⏩ 跳到 AI 推演區：接下來是可能的未來走勢' : `⏩ 跳到 ${fmtDate(times[d])}`, 1600, true);
 }
@@ -1107,7 +1209,7 @@ function finishRide(gameOver = false) {
     if (!gameOver) {
       bonus = Math.max(0, Math.round(ret * 1000)) + ride.hearts * 100;
       ride.score += bonus;
-      if (ride.hits === 0) unlock('flawless');
+      if (ride.hits === 0 && !ride.jumped) unlock('flawless');
     }
     if (ride.score >= 5000) unlock('score5000');
     try {
@@ -1139,7 +1241,24 @@ function finishRide(gameOver = false) {
   showSummary({ gameOver, ret, bonus, best, isBest });
 }
 
+// 整段期間的統計：直接從資料算，中途用小地圖跳過的日子也不會漏
+function periodStats(closes, weekly) {
+  let max = closes[0], mdd = 0, highs = 0, best = 0, worst = 0;
+  closes.forEach((c, i) => {
+    if (!i) return;
+    const chg = c / closes[i - 1] - 1;
+    if (weekly || Math.abs(chg) <= 0.105) { best = Math.max(best, chg); worst = Math.min(worst, chg); }
+    if (c > max) { max = c; if (i > 3) highs++; }
+    mdd = Math.min(mdd, c / max - 1);
+  });
+  return { ret: closes[closes.length - 1] / closes[0] - 1, mdd, highs, best, worst };
+}
+
 function showSummary({ gameOver, ret, bonus, best, isBest }) {
+  const st = periodStats(track.closes.slice(0, track.N), track.weekly);
+  const rv = track.rival && { ...track.rival, ...periodStats(track.rival.closes, track.weekly) };
+  const vsWin = rv && Math.round(ret * 1000) - Math.round(rv.ret * 1000); // 以顯示的小數一位為準
+  const headline = rv && (vsWin === 0 ? '平手！' : `${vsWin > 0 ? track.data.zhName : rv.name}贏了 ${(Math.abs(vsWin) / 10).toFixed(1)} 個百分點`);
   const { N, data, pred } = track;
   const unit = track.weekly ? '週' : '日';
   const g = ride.guessResult;
@@ -1152,16 +1271,18 @@ function showSummary({ gameOver, ret, bonus, best, isBest }) {
     </div>` : '';
   const guessLine = ui.guess === 'skip' ? '這趟沒有猜，純坐。' : g ? `✅ 你猜「${ui.guess === 'up' ? '漲上去' : '跌下來'}」—— 猜對了！累積猜對 ${store.state.correct} 次` : `❌ 你猜「${ui.guess === 'up' ? '漲上去' : '跌下來'}」—— 市場不同意，下次再來。`;
   $('summary').innerHTML = `
-    <h2>${gameOver ? '出軌了！💥 Game Over' : ret >= 0 ? '抵達終點！這趟有賺 🎉' : '抵達終點……這趟被套 🫠'}</h2>
+    <h2>${gameOver ? '出軌了！💥 Game Over' : rv ? '⚔️ ' + headline : ret >= 0 ? '抵達終點！這趟有賺 🎉' : '抵達終點……這趟被套 🫠'}</h2>
     <div class="muted">${data.displayName} · ${fmtDate(track.times[0])} → ${fmtDate(track.times[N - 1])}${data.simulated ? ' · 模擬資料' : ''}${ride.outro ? (ride.outro.kind === 'fly' ? ' · 🚀 最後一飛衝天' : ' · 🕳️ 最後直接掉下去') : ''}</div>
     ${gameBox}
+    ${rv ? `<div class="vsbox">${[[data.zhName, data.code, st, vsWin > 0], [rv.name, rv.code, rv, vsWin < 0]].map(([n, c, x, w]) => `<div class="${w ? 'win' : ''}"><span>${w ? '🏆 ' : ''}${n} <small>${c}</small></span><b class="${cls(x.ret)}">${fmtPct(x.ret, 1)}</b><small>最大回檔 ${fmtPct(x.mdd, 1)}</small></div>`).join('')}</div>
+    <div class="muted">兩檔都把股利加回去算（還原權息），未扣手續費和稅。過去表現不代表未來。</div>` : ''}
     ${sparkline()}
     <div class="stats">
-      <div class="stat"><span>期間報酬</span><b class="${cls(ret)}">${fmtPct(ret, 1)}</b></div>
-      <div class="stat"><span>最大回檔</span><b class="down">${fmtPct(ride.maxDD, 1)}</b></div>
-      <div class="stat"><span>創新高次數</span><b>${ride.highs} 🎆</b></div>
-      <div class="stat"><span>最大單${unit}漲幅</span><b class="up">${fmtPct(ride.bestDay, 1)}</b></div>
-      <div class="stat"><span>最大單${unit}跌幅</span><b class="down">${fmtPct(ride.worstDay, 1)}</b></div>
+      <div class="stat"><span>${rv ? '含息報酬' : '期間漲跌'}</span><b class="${cls(ret)}">${fmtPct(ret, 1)}</b></div>
+      <div class="stat"><span>最大回檔</span><b class="down">${fmtPct(st.mdd, 1)}</b></div>
+      <div class="stat"><span>創新高次數</span><b>${st.highs} 🎆</b></div>
+      <div class="stat"><span>最大單${unit}漲幅</span><b class="up">${fmtPct(st.best, 1)}</b></div>
+      <div class="stat"><span>最大單${unit}跌幅</span><b class="down">${fmtPct(st.worst, 1)}</b></div>
       <div class="stat"><span>尖叫次數</span><b>${ride.screams} 😱</b></div>
       <div class="stat"><span>最高時速</span><b>${ride.topV.toFixed(0)} km/h</b></div>
       <div class="stat"><span>G 力範圍</span><b>${ride.minG.toFixed(1)} ~ ${ride.maxG.toFixed(1)}</b></div>
@@ -1171,28 +1292,54 @@ function showSummary({ gameOver, ret, bonus, best, isBest }) {
     <div class="verdict"><b>AI 走勢推演・${pred.stance}</b>：${pred.horizon} 個${unit}後中位數 <b class="${cls(pred.median - pred.last)}">${fmtP(pred.median)}（${fmtPct(pred.median / pred.last - 1, 1)}）</b>，
       上漲機率 ${(pred.pUp * 100).toFixed(0)}%，80% 區間 ${fmtP(pred.p10)} ~ ${fmtP(pred.p90)}。<br>${pred.read}</div>
     ${ride.newAch.length ? `<div class="muted" style="margin-top:10px">這趟解鎖的成就</div><div class="newach">${ride.newAch.map((a) => `<div><span class="gicon sm">${a.ico}</span>${a.name}</div>`).join('')}</div>` : ''}
-    <div class="btnrow"><button class="primary" id="againBtn">再坐一次</button><button id="shareBtn"><svg><use href="#i-share"/></svg> 分享這趟</button><button id="otherBtn">換一檔</button></div>
+    <div class="btnrow"><button class="primary" id="againBtn">再坐一次</button><button id="shareBtn"><svg><use href="#i-share"/></svg> 分享這趟</button><button id="cardBtn">📸 成績圖卡</button><button id="otherBtn">換一檔</button></div>
+    <div id="cardBox" class="cardbox hidden"></div>
     <a class="promo" href="https://sectools.tw/tools?utm_source=stockcoaster&amp;utm_medium=referral&amp;utm_campaign=summary" target="_blank" rel="noopener"><span class="gicon sm">🧰</span><span>還沒玩夠？<b>SecTools.tw</b> 有火車駕駛、飛行模擬、資安扭蛋機，免費隨點即玩</span><svg><use href="#i-arrow"/></svg></a>
     <div class="disclaimer">股價資料來源 Yahoo Finance／FinMind（可能有延遲，已自動還原分割）。AI 預測是統計玩具，純屬娛樂，不構成任何投資建議。<a href="${new URL('disclaimer/', APP_ROOT).href}">免責聲明</a>・<a href="${new URL('about/', APP_ROOT).href}">關於本站</a></div>`;
-  setTimeout(() => { $('summary').classList.remove('hidden'); document.body.classList.add('summary-open'); $('oracleMini').classList.add('collapsed'); }, 1000);
+  setTimeout(() => { $('summary').classList.remove('hidden'); document.body.classList.add('summary-open'); $('toasts').innerHTML = ''; $('oracleMini').classList.add('collapsed'); }, 1000);
   $('againBtn').onclick = () => { $('summary').classList.add('hidden'); document.body.classList.remove('summary-open'); beginRide(); };
   $('otherBtn').onclick = goHome;
   $('shareBtn').onclick = async () => {
     const url = shareURL();
     const text = ride.game
       ? `我在 ${data.displayName} 的股價雲霄飛車拿到 ${ride.score.toLocaleString()} 分（${ride.coins} 枚金幣、最高 ${ride.maxCombo} 連擊）🎮 你能超過嗎？`
-      : `我剛坐完 ${data.displayName} 的股價雲霄飛車：期間 ${fmtPct(ret, 1)}、最大回檔 ${fmtPct(ride.maxDD, 1)}、尖叫 ${ride.screams} 次 🎢`;
+      : rv ? `⚔️ ${data.zhName} ${fmtPct(ret, 1)} vs ${rv.name} ${fmtPct(rv.ret, 1)}（含股利，${fmtDate(track.times[0])} 起）${headline}！你猜對了嗎？`
+      : `我剛坐完 ${data.displayName} 的股價雲霄飛車：期間 ${fmtPct(ret, 1)}、最大回檔 ${fmtPct(st.mdd, 1)}、尖叫 ${ride.screams} 次 🎢`;
     try {
       if (navigator.share) await navigator.share({ title: document.title, text, url });
       else { await navigator.clipboard.writeText(`${text}\n${url}`); toast('🔗', '已複製分享連結', url); }
     } catch { /* 使用者取消 */ }
+  };
+  $('cardBtn').onclick = () => {
+    const box = $('cardBox');
+    if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
+    const cv = drawCard({
+      name: rv ? data.zhName : data.displayName, period: `${fmtDate(track.times[0])} – ${fmtDate(track.times[N - 1])}`,
+      ret, closes: track.closes.slice(0, N), pax: ui.moon ? '🚀' : ui.pax, headline,
+      rival: rv && { name: rv.name, ret: rv.ret, closes: rv.norm.slice(0, N), pax: rv.pax },
+      stats: ride.game ? [['分數', ride.score.toLocaleString(), '#ffb020'], ['最高連擊', `${ride.maxCombo}`], ['最大回檔', fmtPct(st.mdd, 1), '#34d980']]
+        : rv ? [[`${data.zhName}最大回檔`, fmtPct(st.mdd, 1), '#34d980'], [`${rv.name}最大回檔`, fmtPct(rv.mdd, 1), '#34d980'], ['尖叫次數', `${ride.screams}`]]
+          : [['最大回檔', fmtPct(st.mdd, 1), '#34d980'], ['創新高', `${st.highs} 次`], ['尖叫次數', `${ride.screams}`]],
+    });
+    cv.toBlob((blob) => {
+      if (!blob) return toast('😵', '圖卡做不出來', '換個瀏覽器試試');
+      const file = new File([blob], `stockcoaster-${data.code}${rv ? '-vs-' + rv.code : ''}.png`, { type: 'image/png' });
+      const url = URL.createObjectURL(blob);
+      const canShare = navigator.canShare?.({ files: [file] });
+      box.innerHTML = `<img alt="${data.displayName} 成績圖卡" src="${url}"><div class="btnrow">${canShare ? '<button class="primary" id="cardShare">分享圖卡</button>' : ''}<a class="cardsave" href="${url}" download="${file.name}">存成圖片</a></div>`;
+      box.classList.remove('hidden');
+      box.querySelector('img').onload = () => box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      if (canShare) $('cardShare').onclick = () => navigator.share({ files: [file], text: shareURL() }).catch(() => {});
+      unlock('photo');
+    }, 'image/png');
   };
 }
 
 function sparkline() {
   const { closes, N, pred } = track;
   const W2 = 560, H2 = 90;
-  const all = closes.concat(pred.bands.p10, pred.bands.p90);
+  const rn = track.rival ? track.rival.norm.slice(0, N) : [];
+  const all = closes.concat(pred.bands.p10, pred.bands.p90, rn);
   const lo = Math.min(...all), hi = Math.max(...all);
   const tot = closes.length - 1;
   const X = (i) => (i / tot) * W2, Y = (p) => H2 - 4 - ((p - lo) / (hi - lo || 1)) * (H2 - 8);
@@ -1202,6 +1349,7 @@ function sparkline() {
   const up = closes[N - 1] >= closes[0];
   return `<svg class="spark" viewBox="0 0 ${W2} ${H2}" preserveAspectRatio="none">
     <polygon points="${band}" fill="rgba(181,123,255,.2)"/>
+    ${rn.length ? `<polyline points="${rn.map((p, i) => `${X(i).toFixed(1)},${Y(p).toFixed(1)}`).join(' ')}" fill="none" stroke="#4cc9ff" stroke-width="2" stroke-dasharray="4 3"/>` : ''}
     <polyline points="${real}" fill="none" stroke="${up ? '#ff4757' : '#2ed573'}" stroke-width="2"/>
     <polyline points="${fut}" fill="none" stroke="#b57bff" stroke-width="2" stroke-dasharray="5 4"/>
   </svg>`;

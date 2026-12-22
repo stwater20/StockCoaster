@@ -72,14 +72,21 @@ a.st-coffee:focus-visible { outline: 2px solid currentColor; outline-offset: 4px
     <div class="label">熱門路線</div>
     <div class="chips" id="presetChips"></div>
 
-    <div class="label">經典名場面：一鍵重溫</div>
-    <div class="chips" id="rideChips"></div>
-
     <div class="label">自己挑一檔</div>
     <div class="row">
       <input id="codeInput" list="codeList" placeholder="輸入代號或從清單挑，例如 2603、6488、00878" maxlength="10" />
       <datalist id="codeList"></datalist>
     </div>
+
+    <div class="label">⚔️ 雙股 PK：同一天出發，看誰跑得遠（可不選）</div>
+    <div class="chips" id="duelChips"></div>
+    <div class="row vsrow">
+      <input id="vsInput" list="codeList" placeholder="或自己填對手代號，例如 0056" maxlength="10" aria-label="PK 對手代號" />
+      <button id="vsClear" class="hidden" type="button">不比了</button>
+    </div>
+
+    <div class="label">經典名場面：一鍵重溫</div>
+    <div class="chips" id="rideChips"></div>
 
     <div class="label">要坐多久</div>
     <div class="seg" id="rangeSeg">
@@ -139,6 +146,7 @@ a.st-coffee:focus-visible { outline: 2px solid currentColor; outline-offset: 4px
       <div class="hud-price"><span id="hudPrice">—</span> <small id="hudChg">—</small></div>
       <div class="hud-ret">累積 <b id="hudRet">0%</b></div>
       <div class="hud-score hidden" id="scoreCard"><span id="hudHearts"></span><b id="hudScore">0</b><small id="hudCombo"></small></div>
+      <div class="hud-vs hidden" id="vsCard"></div>
     </div>
     <div class="hud-card glass gauges">
       <div class="g"><span>時速</span><b id="hudSpeed">0</b><small>km/h</small></div>

@@ -148,7 +148,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self.wfile.write(body)
         # 長青內容頁：/ride/、/theme/、/industry/、/learn/
         rel = urllib.parse.unquote(u.path).lstrip("/")
-        if re.match(r"(ride|theme|industry|learn|about|disclaimer|privacy)(/|$)", rel):
+        if re.match(r"(ride|vs|theme|industry|learn|about|disclaimer|privacy)(/|$)", rel):
             if not rel.endswith("/"):
                 self.send_response(301)
                 self.send_header("Location", u.path + "/")

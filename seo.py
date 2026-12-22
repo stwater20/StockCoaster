@@ -35,7 +35,7 @@ MARKET = {"twse": "上市", "tpex": "上櫃"}
 def fetch_stocks():
     """從 FinMind 抓全部上市櫃股票與 ETF（代號、名稱、產業）。"""
     req = urllib.request.Request("https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockInfo",
-                                 headers={"User-Agent": "Mozilla/5.0"})
+                                 headers={"User-Agent": "StockCoaster-build"})
     with urllib.request.urlopen(req, timeout=30) as r:
         data = json.loads(r.read().decode("utf-8"))["data"]
     out = {}

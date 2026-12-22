@@ -34,7 +34,7 @@ def codes():
 
 
 def _json(url, timeout=40):
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "StockCoaster-build"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read().decode("utf-8"))
 
@@ -116,8 +116,9 @@ def build(out, site, stocks):
     def one(code):
         try:
             live = _json(f"{site}data/{code}.json?t={int(time.time())}", 15)
-        except Exception:  # noqa: BLE001  第一次部署還沒有舊快照
+        except Exception as e:  # noqa: BLE001  新加入的股票還沒有舊快照（404）；其他狀況要看得到，否則備援失效也不會發現
             live = None
+            print(f"live snapshot {code}: {e}", file=sys.stderr)
         if live and live["built"] >= fresh:
             return code, live, "reused"
         try:

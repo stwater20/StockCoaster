@@ -15,6 +15,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 import content
 import seo
+import us
 
 PORT = int(os.environ.get("PORT", "8765"))
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "public")
@@ -46,7 +47,7 @@ def fetch_chart(code, start, end):
     p1, p2 = to_ts(start), to_ts(end, True)
     interval = "1wk" if (p2 - p1) > 3 * 366 * 86400 else "1d"
     # 上市 .TW 先試，失敗再試上櫃 .TWO
-    suffixes = [""] if "." in code else [".TW", ".TWO"]
+    suffixes = [""] if "." in code or us.is_us(code) else [".TW", ".TWO"]
     last_err = None
     for suf in suffixes:
         sym = code + suf
@@ -121,7 +122,7 @@ class Handler(SimpleHTTPRequestHandler):
             code = (qs.get("code") or [""])[0].strip().upper()
             start = (qs.get("start") or [""])[0]
             end = (qs.get("end") or [""])[0]
-            if not re.fullmatch(r"[0-9A-Z]{4,6}(\.TWO?)?", code):
+            if not re.fullmatch(r"\d[0-9A-Z]{3,5}(\.TWO?)?", code) and not us.CODE_RE.match(code):
                 return self.send_json(400, {"error": "股票代號格式不對（例：2330、0050、6488）"})
             if not (DATE_RE.match(start) and DATE_RE.match(end)) or start >= end:
                 return self.send_json(400, {"error": "日期格式不對"})
@@ -130,9 +131,7 @@ class Handler(SimpleHTTPRequestHandler):
             except Exception as e:  # noqa: BLE001
                 return self.send_json(502, {"error": "抓不到 " + code + "：" + str(e)})
         # SEO 頁：首頁與 /2330/ 這類個股頁，用同一份範本即時產生
-        m = re.fullmatch(r"/([0-9A-Za-z]{4,6})/?", u.path)
-        if m and m.group(1).lower() in ("ride", "theme", "learn", "about", "privacy"):
-            m = None
+        m = re.fullmatch(r"/(\d[0-9A-Za-z]{3,5}|[A-Z]{1,5}(?:-[A-Z])?)/?", u.path)  # 台股數字開頭；美股大寫英文
         if u.path in ("/", "/index.html") or m:  # noqa: SIM102
             if m and not u.path.endswith("/"):
                 self.send_response(301)
@@ -148,7 +147,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self.wfile.write(body)
         # 長青內容頁：/ride/、/theme/、/industry/、/learn/
         rel = urllib.parse.unquote(u.path).lstrip("/")
-        if re.match(r"(daily|ride|vs|theme|industry|learn|about|disclaimer|privacy)(/|$)", rel):
+        if re.match(r"(daily|us|ride|vs|theme|industry|learn|about|disclaimer|privacy)(/|$)", rel):
             if not rel.endswith("/"):
                 self.send_response(301)
                 self.send_header("Location", u.path + "/")
@@ -174,7 +173,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    STOCKS = seo.load_stocks()
+    STOCKS = {**seo.load_stocks(), **us.STOCKS}
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     print(f"🎢 StockCoaster 啟動：http://localhost:{PORT}")
     try:

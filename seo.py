@@ -11,6 +11,8 @@ import time
 import urllib.parse
 import urllib.request
 
+import us
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
 PUBLIC = os.path.join(ROOT, "public")
 CACHE = os.path.join(ROOT, ".cache", "stocks.json")
@@ -26,10 +28,17 @@ KNOWN = {
     "3711": "日月光投控", "2303": "聯電", "6505": "台塑化", "1301": "台塑", "2002": "中鋼", "2618": "長榮航",
     "3661": "世芯-KY", "6488": "環球晶", "5274": "信驊", "8299": "群聯", "3529": "力旺", "6669": "緯穎",
     "1216": "統一", "2207": "和泰車", "2912": "統一超", "00940": "元大台灣價值高息", "00929": "復華台灣科技優息",
+    "2610": "華航", "2884": "玉山金",
+    **{c: v["name"] for c, v in us.STOCKS.items()},
 }
 POPULAR = ["2330", "0050", "2317", "2454", "2603", "2382", "0056", "00878", "2308", "2881",
            "2412", "3008", "2303", "00919", "006208", "3231", "2357", "3711", "2618", "6505"]
-MARKET = {"twse": "上市", "tpex": "上櫃"}
+MARKET = {"twse": "上市", "tpex": "上櫃", "us": "美股"}
+
+
+def label(name, code):
+    """名稱（代號）；IBM、Visa 這種名稱就是代號的不重複寫。"""
+    return name if name == code else f"{name}（{code}）"
 
 
 def fetch_stocks():
@@ -67,7 +76,7 @@ def load_stocks(refresh=False):
             return json.load(f)
     if refresh:  # 正式建置：寧可失敗、讓線上維持舊版，也不要部署一份只剩幾十檔的網站
         raise RuntimeError(f"抓不到股票清單：{err}")
-    return {c: {"name": n, "industry": "", "market": "twse"} for c, n in KNOWN.items()}
+    return {c: us.STOCKS.get(c) or {"name": n, "industry": "", "market": "twse"} for c, n in KNOWN.items()}
 
 
 def _e(s):
@@ -88,7 +97,14 @@ def og_image(site, url):
 
 
 def head_html(site, code=None, info=None):
-    if code:
+    if code and us.is_us(code):
+        name, en = info["name"], info.get("en") or code
+        title = f"{label(name, code)}股價走勢｜美股坐一趟雲霄飛車看懂漲跌 – 股市雲霄飛車"
+        desc = (f"美股{label(name, code)}的股價走勢變成像素雲霄飛車！漲是喀喀喀爬坡、跌是全車尖叫俯衝，"
+                f"一趟看懂最大回檔、創新高次數與單日最大漲跌，還能跟台股同時發車 PK。免費免註冊，手機也能玩。")
+        url = f"{site}{code}/"
+        kw = ",".join(dict.fromkeys([name, code, f"{name}股價", f"{code} 股價", f"{code} 股票", f"{name}走勢圖", en, "美股", info.get("industry") or "美股", "複委託", "股市雲霄飛車"]))
+    elif code:
         name = info["name"]
         mk = MARKET.get(info.get("market"), "")
         ind = info.get("industry") or ""
@@ -98,11 +114,11 @@ def head_html(site, code=None, info=None):
         url = f"{site}{code}/"
         kw = f"{name},{code},{name}股價,{code}股價,{name}股價走勢,{name}走勢圖,{name}K線,台股,{ind or '台股'},股市雲霄飛車"
     else:
-        title = "股市雲霄飛車｜台股走勢變成雲霄飛車，台積電、0050 一鍵發車"
-        desc = ("看盤太無聊？輸入台股代號，股價走勢立刻變成像素雲霄飛車：紅漲綠跌、漲停衝天、跌停俯衝。"
-                "上市櫃股票與 ETF 都能坐，可自訂期間，附 AI 走勢推演與遊戲模式，免費免註冊。")
+        title = "股市雲霄飛車｜台股、美股走勢變成雲霄飛車，台積電、輝達一鍵發車"
+        desc = ("看盤太無聊？輸入股票代號，股價走勢立刻變成像素雲霄飛車：紅漲綠跌、漲停衝天、跌停俯衝。"
+                "台股上市櫃、ETF 和美股都能坐，可自訂期間、兩檔 PK，附 AI 走勢推演與遊戲模式，免費免註冊。")
         url = site
-        kw = "台股,股價走勢,台積電股價,0050,ETF,存股,K線,股市遊戲,雲霄飛車,AI 股價預測"
+        kw = "台股,美股,股價走勢,台積電股價,輝達股價,0050,VOO,ETF,存股,K線,股市遊戲,雲霄飛車,AI 股價預測"
     img = og_image(site, url)
     app = {
         "@context": "https://schema.org", "@type": "WebApplication", "name": "股市雲霄飛車 StockCoaster",
@@ -158,6 +174,8 @@ def meta_head(site, title, desc, url, kw, ld):
 def stock_faq(code, info):
     """個股頁常見問題：只寫不會過期的事實（代號、市場、產業、玩法）。"""
     import content
+    if us.is_us(code):
+        return us_faq(code, info)
     name = info["name"]
     mk = MARKET.get(info.get("market"), "")
     ind = info.get("industry") or ""
@@ -181,21 +199,33 @@ def stock_faq(code, info):
     return qs
 
 
+def us_faq(code, info):
+    name, en, note = info["name"], info.get("en") or code, us.NOTES.get(code)
+    adr = info.get("industry") == "台股 ADR"
+    qs = [(f"{name}的美股代號是什麼？", f"{name}在美國掛牌的代號是 {code}" + (f"，英文是 {en}" if en not in (name, code) else "") + "。" + (f"簡單說：{note}。" if note else "")),
+          (f"{name}股價有漲跌停嗎？", "沒有。美股個股沒有漲跌幅限制，財報當天跌兩三成都有可能，所以軌道會比台股陡。只有大盤單日跌 7%、13%、20% 時會觸發熔斷。"),
+          (f"台灣時間幾點看得到{name}的最新收盤？", "美股收盤是台灣時間清晨 4 點（夏令）或 5 點（冬令），這裡的收盤價通常早上會更新，可能有延遲。"),
+          (f"{name}未來會漲還是跌？", f"沒有人能保證。坐到「今天」之後，AI 走勢推演會用均線、RSI、動能和 600 條蒙地卡羅模擬，估算{name}未來 30 個交易日的可能區間，只是統計推估、純屬娛樂，不構成投資建議。")]
+    if adr:
+        qs.insert(1, ("ADR 跟台股有什麼不同？", "ADR 是台灣公司在美國掛牌的存託憑證，代表固定股數的台股。兩邊交易時間和幣別不同，所以價格換算後常有落差，叫做溢價或折價。"))
+    return qs
+
+
 def _links(codes, stocks, prefix):
     items = []
     for c in codes:
         if c in stocks:
-            items.append(f'<li><a href="{prefix}{c}/">{_e(stocks[c]["name"])} <small>{c}</small></a></li>')
+            items.append(f'<li><a href="{prefix}{c}/">{_e(stocks[c]["name"])}{"" if stocks[c]["name"] == c else f" <small>{c}</small>"}</a></li>')
     return "<ul class=\"stock-links\">" + "".join(items) + "</ul>"
 
 
 FAQ = [
     ("股價資料從哪裡來？多久更新一次？",
-     "資料來源是 FinMind（原始資料：臺灣證券交易所、證券櫃檯買賣中心），每個交易日收盤後更新。股票分割會自動還原，除權息造成的缺口會特別標示，不會被誤判成跌停。"),
+     "資料來源是 FinMind（台股原始資料：臺灣證券交易所、證券櫃檯買賣中心）。台股每個交易日傍晚更新，美股在台灣時間隔天早上更新。股票分割會自動還原，除權息造成的缺口會特別標示，不會被誤判成跌停。"),
     ("要付費、下載或註冊嗎？", "完全免費，免安裝、免註冊，用手機或電腦的瀏覽器打開就能玩。"),
-    ("哪些股票可以坐？", "所有上市、上櫃股票和 ETF 都可以，例如台積電 2330、元大台灣50 0050、鴻海 2317、聯發科 2454、長榮 2603、元大高股息 0056、國泰永續高股息 00878。"),
+    ("哪些股票可以坐？", "台股所有上市、上櫃股票和 ETF 都可以，例如台積電 2330、元大台灣50 0050、鴻海 2317、長榮 2603、國泰永續高股息 00878。美股也可以，例如輝達 NVDA、特斯拉 TSLA、蘋果 AAPL、台積電 ADR TSM、VOO、QQQ，清單裡沒有的美股直接輸入代號就行。"),
     ("AI 走勢推演是怎麼算的？準嗎？", "AI 走勢推演結合均線、RSI、近月動能與 600 條蒙地卡羅模擬，估算未來 30 個交易日的上漲機率、中位數與 80% 可能區間。它是統計推估，不是預測保證，純屬娛樂，不構成投資建議。"),
-    ("可以分享給朋友嗎？", "每檔股票都有專屬網址，例如 /2330/ 或 /0050/?range=5y。坐完按「分享這趟」，就能把報酬、最大回檔和尖叫次數傳給朋友。"),
+    ("可以分享給朋友嗎？", "每檔股票都有專屬網址，例如 /2330/、/NVDA/ 或 /0050/?range=5y。坐完按「分享這趟」，就能把報酬、最大回檔和尖叫次數傳給朋友。"),
 ]
 
 
@@ -206,9 +236,16 @@ def about_html(stocks, code=None, info=None, prefix=""):
         name = info["name"]
         ind = info.get("industry") or ""
         mk = MARKET.get(info.get("market"), "")
+        abroad = us.is_us(code)
         desc_ind = f"{mk}{('的' + _e(ind)) if ind else '股票'}" if mk else "股票"
-        parts.append(f"<h2>{_e(name)}（{code}）股價走勢雲霄飛車</h2>")
-        parts.append(
+        parts.append(f"<h2>{_e(label(name, code))}股價走勢雲霄飛車</h2>")
+        if abroad:
+            note = us.NOTES.get(code)
+            parts.append(
+                f"<p>{_e(label(name, code))}{('：' + _e(note)) if note else '是美股上市公司'}。按下「發車」，近一年的收盤價會鋪成一整條軌道，場景自動換到紐約。"
+                "顏色維持台灣習慣：紅色爬坡是上漲、綠色俯衝是下跌。成交量越大樓越高，爆量那天會蓋出帝國大廈。</p>"
+                "<p>美股沒有漲跌停，財報日的軌道常常突然變陡，抓好扶手。坐到「今天」之後，列車會駛入 AI 走勢推演的紫色未來軌道，看看接下來 30 個交易日可能落在哪個區間。</p>")
+        else: parts.append(
             f"<p>{_e(name)}是台股{desc_ind}。按下「發車」，{_e(name)}近一年的收盤價會鋪成一整條軌道："
             f"紅色爬坡是上漲、綠色俯衝是下跌，成交量越大，底下的樓就蓋得越高。爆量那天還會蓋出一棟台北 101。</p>"
             f"<p>坐到「今天」之後，列車會駛入 AI 走勢推演的紫色未來軌道，看看{_e(name)}接下來 30 個交易日可能落在哪個區間。"
@@ -219,7 +256,9 @@ def about_html(stocks, code=None, info=None, prefix=""):
         if ind:
             peers = sorted((c for c, v in stocks.items() if v.get("industry") == ind and c != code), key=lambda c: (c not in KNOWN, c))[:16]
             if peers:
-                parts.append(f"<h3>{_e(ind)}的其他路線</h3>" + _links(peers, stocks, prefix))
+                parts.append(f"<h3>{'美股：' if abroad and '美股' not in ind else ''}{_e(ind)}的其他路線</h3>" + _links(peers, stocks, prefix))
+            if abroad:
+                parts.append(f'<p><a href="{prefix}us/">🇺🇸 看全部美股路線</a></p>')
             slug = content.RAW_TO_IND.get(ind)
             if slug:
                 parts.append(f'<p><a href="{prefix}industry/{slug[0]}/">📂 看全部{_e(slug[1])}股票</a></p>')
@@ -242,14 +281,15 @@ def about_html(stocks, code=None, info=None, prefix=""):
     else:
         parts.append("<h2>把 K 線坐一遍，比看盤更有感</h2>")
         parts.append(
-            "<p>看盤看到眼睛花？股市雲霄飛車把台股的歷史股價直接鋪成像素風雲霄飛車軌道。上漲是喀喀喀慢慢爬坡，"
-            "下跌是整車人一起尖叫俯衝；成交量變成底下的台北街景，量越大樓越高。路上還有廟宇、超商、夜市燈籠，跟一台亂切車道的三寶機車。</p>"
-            "<p>上市、上櫃股票和 ETF 全都能坐：台積電、0050、鴻海、聯發科、長榮、0056、00878……輸入代號就發車。"
+            "<p>看盤看到眼睛花？股市雲霄飛車把台股和美股的歷史股價直接鋪成像素風雲霄飛車軌道。上漲是喀喀喀慢慢爬坡，"
+            "下跌是整車人一起尖叫俯衝；成交量變成底下的街景，量越大樓越高。地圖有台北、阿里山、墾丁、平溪、紐約和月球，路上還有廟宇、超商、夜市燈籠，跟一台亂切車道的三寶機車。</p>"
+            "<p>台股上市、上櫃股票和 ETF 全都能坐：台積電、0050、鴻海、長榮、0056、00878……美股的輝達、特斯拉、蘋果、VOO 也行，輸入代號就發車，還能讓台積電跟輝達同時出發。"
             "期間可以選近 3 個月、今年以來、1 年、5 年、10 年，也能自訂起訖日期，回味疫情崩盤、航運狂潮、AI 行情這些經典時刻。</p>"
             "<h3>坐完你會知道</h3><p>期間報酬、最大回檔、創新高次數、單日最大漲跌，還有你尖叫了幾次。"
             "想挑戰的話切到遊戲模式：點畫面跳躍、撿金幣跟紅包、閃過利空炸彈，看誰分數最高。</p>")
         parts.append("<h3>常見問題</h3>" + "".join(f"<p><b>{_e(q)}</b><br>{_e(a)}</p>" for q, a in FAQ))
-    parts.append("<h3>熱門路線</h3>" + _links([c for c in POPULAR if c != code], stocks, prefix))
+    parts.append("<h3>熱門台股</h3>" + _links([c for c in POPULAR if c != code], stocks, prefix))
+    parts.append("<h3>熱門美股</h3>" + _links([c for c in us.POPULAR if c != code], stocks, prefix))
     parts.append(content.nav_html(prefix))
     parts.append(
         f'<h3>還想玩點別的？</h3><p><a href="{SECTOOLS}" target="_blank" rel="noopener">SecTools.tw</a> 還有'
@@ -287,7 +327,7 @@ def render(template, site=SITE_DEFAULT, code=None, stocks=None):
         info = {"name": KNOWN.get(code, code), "industry": "", "market": ""}
     prefix = app_root(site)
     return render_app(template, head=head_html(site, code, info), about=about_html(stocks, code, info, prefix), prefix=prefix,
-                      h1=f"{_e(info['name'])}（{code}）股價走勢雲霄飛車" if code else None, sub=_stock_sub(code, info) if code else None,
+                      h1=f"{_e(label(info['name'], code))}股價走勢雲霄飛車" if code else None, sub=_stock_sub(code, info) if code else None,
                       attrs=f'data-code="{code}"' if code else "")
 
 
@@ -295,6 +335,8 @@ def _stock_sub(code, info):
     import content
     note = content.NOTES.get(code)
     name = _e(info["name"])
+    if us.is_us(code):
+        return (f"{name}：{_e(note)}。" if note else f"美股{name}的股價走勢，鋪成一整條雲霄飛車軌道。") + "紅色爬坡是漲、綠色俯衝是跌，沒有漲跌停，坡度比台股更刺激。"
     lead = f"{name}：{_e(note)}。" if note else f"{name}（{code}）的股價走勢，鋪成一整條雲霄飛車軌道。"
     return lead + "紅色爬坡是漲、綠色俯衝是跌，按「發車」坐一趟，坐完告訴你最大回檔和創新高次數。"
 

@@ -55,7 +55,7 @@ a.st-coffee:focus-visible { outline: 2px solid currentColor; outline-offset: 4px
   </svg>
 
   <header class="topbar">
-    <div class="logo glass" id="logo"><canvas id="logoSprite" width="14" height="15"></canvas><b>股市雲霄飛車</b><span>台股版</span></div>
+    <div class="logo glass" id="logo"><canvas id="logoSprite" width="14" height="15"></canvas><b>股市雲霄飛車</b><span>台股・美股</span></div>
     <div class="tools">
       <button class="icon glass" id="btnAch" title="成就"><svg><use href="#i-trophy"/></svg><span id="achCount">0/0</span></button>
       <button class="icon glass round" id="btnTheme" title="白天／夜晚模式" aria-label="切換白天／夜晚模式"><svg><use href="#i-sun"/></svg></button>
@@ -67,7 +67,7 @@ a.st-coffee:focus-visible { outline: 2px solid currentColor; outline-offset: 4px
   <!-- 選股面板 -->
   <section id="menu" class="panel glass menu">
     <h1><!--SEO:H1-->今天想坐哪一檔？<!--/SEO:H1--></h1>
-    <p class="sub"><!--SEO:SUB-->把台股走勢鋪成雲霄飛車：紅漲綠跌、漲停衝天、跌停俯衝。放著自動看很療癒，切到遊戲模式還能邊坐邊撿紅包。<!--/SEO:SUB--></p>
+    <p class="sub"><!--SEO:SUB-->把台股、美股走勢鋪成雲霄飛車：紅漲綠跌、漲停衝天、跌停俯衝。放著自動看很療癒，切到遊戲模式還能邊坐邊撿紅包。<!--/SEO:SUB--></p>
 
     <button type="button" class="daily" id="dailyCard">
       <span class="gicon">🕵️</span>
@@ -75,19 +75,20 @@ a.st-coffee:focus-visible { outline: 2px solid currentColor; outline-offset: 4px
       <span class="d-go" id="dailyGo">開始猜</span>
     </button>
 
-    <div class="label">熱門路線</div>
+    <div class="label-row"><div class="label">熱門路線</div>
+      <div class="seg market" id="marketSeg"><button type="button" data-v="tw" class="on">🇹🇼 台股</button><button type="button" data-v="us">🇺🇸 美股</button></div></div>
     <div class="chips" id="presetChips"></div>
 
     <div class="label">自己挑一檔</div>
     <div class="row">
-      <input id="codeInput" list="codeList" placeholder="輸入代號或從清單挑，例如 2603、6488、00878" maxlength="10" />
+      <input id="codeInput" list="codeList" placeholder="輸入代號或名稱，例如 2603、00878" maxlength="20" aria-label="股票代號或名稱" />
       <datalist id="codeList"></datalist>
     </div>
 
     <div class="label">⚔️ 雙股 PK：同一天出發，看誰跑得遠（可不選）</div>
     <div class="chips" id="duelChips"></div>
     <div class="row vsrow">
-      <input id="vsInput" list="codeList" placeholder="或自己填對手代號，例如 0056" maxlength="10" aria-label="PK 對手代號" />
+      <input id="vsInput" list="codeList" placeholder="或自己填對手代號，例如 0056" maxlength="20" aria-label="PK 對手代號或名稱" />
       <button id="vsClear" class="hidden" type="button">不比了</button>
     </div>
 

@@ -34,6 +34,7 @@ export const ACHIEVEMENTS = [
   { id: 'duel', ico: '⚔️', name: '雙股對決', desc: '讓兩檔股票同一天出發' },
   { id: 'detective', ico: '🕵️', name: '走勢偵探', desc: '猜中一次每日神秘股' },
   { id: 'detective7', ico: '🔎', name: '名偵探', desc: '連續 7 天猜中每日神秘股' },
+  { id: 'wallst', ico: '🗽', name: '進軍華爾街', desc: '坐完一檔美股' },
   { id: 'allmaps', ico: '🗺️', name: '環遊大玩家', desc: '六張地圖都坐過一次' },
   { id: 'photo', ico: '📸', name: '打卡留念', desc: '做一張成績圖卡' },
   { id: 'timewarp', ico: '⏩', name: '時光跳躍', desc: '點小地圖跳到別的日子' },

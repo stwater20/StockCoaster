@@ -107,7 +107,41 @@ online(true);
 api = () => [];
 await assert.rejects(D.loadStock('9999', { range: '3mo' }), /代號不存在/);
 
-// 7. 空間滿了照樣能玩；存太多會清掉最舊的
+// 7. 美股：一次請求就有含息價；配息或分割後過去的價格會重算，接不起來要整段重抓
+for (const k of Object.keys(box)) delete box[k];
+clock = at('2026-12-23T08:00:00'); D = await reload();
+let factor = 1, posted = '2026-12-22'; // 資料源目前更新到哪一天
+api = (q) => {
+  assert.equal(q.dataset, 'USStockPrice');
+  const out = [];
+  for (let t = RealDate.parse(q.start_date); t <= RealDate.parse(q.end_date); t += 864e5) {
+    const d = new RealDate(t), day = d.toISOString().slice(0, 10);
+    if (![0, 6].includes(d.getUTCDay()) && day <= posted) out.push({ date: day, Close: price(day) * factor * (day === '2026-11-10' ? 0.4 : 1), Adj_Close: price(day) * factor * 0.9, Volume: 5e6 });
+  }
+  return out;
+};
+[r, c] = await ask('brk.b', { range: '1y' });
+assert.deepEqual([c, r.code, r.us, last(r)], [['USStockPrice 2025-12-23~2026-12-23'], 'BRK-B', true, '2026-12-22']);
+const dip = r.points.find((p) => p.t === at('2026-11-10T13:30:00') / 1000);
+assert.equal(dip.c, price('2026-11-10') * 0.4); // 單日腰斬是真的，不能當成分割還原掉
+r = (await ask('BRK-B', { range: '1y', adj: true }))[0];
+assert.deepEqual([calls.length, r.points[0].c], [0, price('2025-12-23') * 0.9]);
+clock = at('2026-12-24T07:30:00'); D = await reload(); // 早上 7 點半還沒更新：問一次，一小時內不重複問
+assert.equal((await ask('BRK-B', { range: '1y' }))[1].length, 1);
+clock += 600e3; D = await reload();
+assert.equal((await ask('BRK-B', { range: '1y' }))[1].length, 0);
+clock += 3600e3; posted = '2026-12-23'; D = await reload();
+[r, c] = await ask('BRK-B', { range: '1y' });
+assert.deepEqual([c, last(r)], [['USStockPrice 2026-12-22~2026-12-24'], '2026-12-23']);
+clock += 8 * 3600e3; D = await reload();
+assert.equal((await ask('BRK-B', { range: '1y' }))[1].length, 0);
+clock = at('2026-12-25T09:00:00'); posted = '2026-12-24'; factor = 0.1; D = await reload(); // 一股拆十股
+[r, c] = await ask('BRK-B', { range: '1y' });
+assert.deepEqual(c, ['USStockPrice 2026-12-23~2026-12-25', 'USStockPrice 2025-12-23~2026-12-25']);
+assert.ok(r.points.every((p) => p.c < 7));
+assert.equal(D.lastUpdate(at('2026-12-21T20:00:00'), true) * 1000, at('2026-12-19T07:00:00')); // 週日、週一早上沒有新收盤
+
+// 8. 空間滿了照樣能玩；存太多會清掉最舊的
 api = market;
 box.__full = true;
 assert.equal((await ask('1111', { range: '3mo' }))[0].zhName, '甲公司');

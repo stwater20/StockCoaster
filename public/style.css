@@ -424,3 +424,9 @@ body.summary-open #guessPanel { display: none; }
   #presetChips::-webkit-scrollbar, #duelChips::-webkit-scrollbar, #rideChips::-webkit-scrollbar { display: none; }
   #presetChips .chip, #duelChips .chip, #rideChips .chip { flex: none; }
 }
+
+/* 台股／美股切換 */
+.label-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin-top: 14px; }
+.label-row .label { margin: 0 0 8px; }
+.market { flex: none; flex-wrap: nowrap; margin-bottom: 8px; gap: 4px; }
+.market button { padding: 6px 12px; font-size: 13px; }

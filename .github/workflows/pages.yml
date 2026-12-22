@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "40 10 * * 1-5" # 平日 18:40（台北）：收盤資料出來後更新報酬表、股票清單與 sitemap
+    - cron: "40 10 * * 1-6" # 週一到週六 18:40（台北）：收盤資料出來後更新報酬表、股票清單與 sitemap；週六是為了美股週五的收盤
   workflow_dispatch:
 
 permissions:

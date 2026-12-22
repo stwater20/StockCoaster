@@ -1,4 +1,4 @@
-import { PRESETS, KNOWN, RANGES, loadStock, loadPair, loadRides, loadNames, resolveDates, spanDays } from './data.js';
+import { isUS, PRESETS, US_PRESETS, KNOWN, RANGES, loadStock, loadPair, loadRides, loadNames, resolveDates, spanDays } from './data.js';
 import { drawCard } from './card.js';
 import { puzzle, disguise, record, guess, marks, hint, NAME, TRIES } from './daily.js';
 import { drawBackground } from './bg.js';
@@ -29,16 +29,17 @@ const G = 9.8;
 
 const ui = { code: '2330', vs: '', range: '1y', start: '', end: '', pax: '🐻', map: 'auto', guess: 'skip', spd: 1, moon: false, mode: 'auto' };
 const APP_ROOT = new URL('./', import.meta.url);
-const CODE_RE = /^[0-9A-Z]{4,6}$/;
+const CODE_RE = /^(\d[0-9A-Z]{3,5}|[A-Z]{1,5}(-[A-Z])?)$/; // 台股數字開頭，美股英文字母開頭
 let NAMES = { ...KNOWN };
 
 // 從網址讀初始設定：/2330/、?code=2330、?range=5y、?start=2020-01-01&end=2024-12-31
 (function readURL() {
   const q = new URLSearchParams(location.search);
-  const seg = decodeURIComponent(location.pathname.slice(APP_ROOT.pathname.length).split('/')[0] || '').toUpperCase();
-  const code = (document.documentElement.dataset.code || q.get('code') || seg || '').toUpperCase();
+  const seg = decodeURIComponent(location.pathname.slice(APP_ROOT.pathname.length).split('/')[0] || '');
+  const page = /^\d/.test(seg) || seg === seg.toUpperCase() ? seg : ''; // daily 這種小寫路徑不是美股代號
+  const code = (document.documentElement.dataset.code || q.get('code') || page).toUpperCase().replace('.', '-');
   if (CODE_RE.test(code)) ui.code = code;
-  const vs = (document.documentElement.dataset.vs || q.get('vs') || '').toUpperCase();
+  const vs = (document.documentElement.dataset.vs || q.get('vs') || '').toUpperCase().replace('.', '-');
   if (CODE_RE.test(vs) && vs !== ui.code) ui.vs = vs;
   const r = q.get('range');
   if (r && (RANGES[r] || r === 'custom')) ui.range = r;
@@ -72,7 +73,7 @@ function syncPreviewURL(data) {
   if (location.href !== url) {
     try { history.replaceState(history.state, '', url); } catch { /* file:// 之類 */ }
   }
-  document.title = original ? ENTRY_TITLE : data.rival ? `${data.zhName} vs ${data.rival.name}：誰漲得多？｜股市雲霄飛車` : `${data.zhName || data.code}（${data.code}）股價雲霄飛車｜StockCoaster`;
+  document.title = original ? ENTRY_TITLE : data.rival ? `${data.zhName} vs ${data.rival.name}：誰漲得多？｜股市雲霄飛車` : `${!data.zhName || data.zhName === data.code ? data.code : `${data.zhName}（${data.code}）`}股價雲霄飛車｜StockCoaster`;
 }
 
 let mode = 'menu';
@@ -122,7 +123,10 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const rgb = (c) => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
 const mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
-const fmtP = (p) => p.toLocaleString('zh-TW', { minimumFractionDigits: p < 100 ? 2 : 1, maximumFractionDigits: p < 100 ? 2 : 1 });
+const fmtP = (p) => {
+  const us = track?.data.us && !masked(), n = us || p < 100 ? 2 : 1; // 美股報價到美分
+  return (us ? '$' : '') + p.toLocaleString('zh-TW', { minimumFractionDigits: n, maximumFractionDigits: n });
+};
 const fmtPx = (p) => (p < 100 ? p.toFixed(2) : p < 1000 ? p.toFixed(1) : Math.round(p).toString());
 const fmtPct = (r, d = 2) => `${r >= 0 ? '+' : ''}${(r * 100).toFixed(d)}%`;
 const fmtDate = (t) => new Date(t * 1000).toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -149,7 +153,7 @@ const dayText = (i) => (masked() ? `第 ${i + 1} 天` : fmtDate(track.times[i]))
 // ---------- 地圖 ----------
 const sceneOf = () => SCENES[track?.map] || SCENES.taipei;
 // 神秘股的自動配圖只看題號，免得看背景就猜到產業
-const mapFor = (d) => (SCENES[ui.map] ? ui.map : ui.moon ? 'moon' : autoMap(d.mystery ? `#${d.mystery.n}` : d.code, false));
+const mapFor = (d) => (SCENES[ui.map] ? ui.map : ui.moon ? 'moon' : autoMap(d.mystery ? `#${d.mystery.n}` : d.code, d.us));
 function remap() {
   if (!track || track.map === mapFor(track.data)) return;
   track.map = mapFor(track.data);
@@ -604,9 +608,28 @@ function spriteURL(p) {
   c.getContext('2d').drawImage(carSprite(p, true), 0, 0);
   return c.toDataURL();
 }
-function buildMenu() {
+// 輸入框可以填代號，也可以填名稱（台積電、輝達、AAPL、brk.b 都行）
+function toCode(v) {
+  v = v.trim();
+  const code = v.toUpperCase().split(/\s/)[0].replace('.', '-');
+  if (NAMES[code]) return code;
+  const all = Object.entries(NAMES), hit = all.find(([, n]) => n === v) || all.find(([, n]) => n.toUpperCase() === v.toUpperCase()) || (v.length > 1 && all.find(([, n]) => n.startsWith(v)));
+  return hit ? hit[0] : code;
+}
+const isPreset = (code) => PRESETS.concat(US_PRESETS).some((p) => p.code === code);
+let market = '', rideList = [];
+// 台股、美股各有自己的熱門、PK、名場面清單；跟著目前選的股票走
+function setMarket(m) {
+  if (market === m) return;
+  market = m;
+  [...$('marketSeg').children].forEach((b) => b.classList.toggle('on', b.dataset.v === m));
+  $('codeInput').placeholder = m === 'us' ? '輸入代號或名稱，例如 AMD、好市多' : '輸入代號或名稱，例如 2603、00878';
+  renderPresets(); renderDuels(); renderRides();
+}
+function renderPresets() {
   const chips = $('presetChips');
-  PRESETS.forEach((p) => {
+  chips.innerHTML = '';
+  (market === 'us' ? US_PRESETS : PRESETS).forEach((p) => {
     const b = document.createElement('button');
     b.className = 'chip' + (p.code === ui.code ? ' on' : '');
     b.innerHTML = `${p.name} <small>${p.code}${p.tag ? ' · ' + p.tag : ''}</small>`;
@@ -623,20 +646,45 @@ function buildMenu() {
     b.dataset.code = p.code;
     chips.appendChild(b);
   });
-  // 經典名場面：一鍵套用代號 + 固定期間
-  loadRides().then((list) => {
-    const box = $('rideChips');
-    list.forEach((r) => {
-      const b = document.createElement('button');
-      b.className = 'chip';
-      b.dataset.ride = `${r.code}|${r.start}|${r.end}`;
-      b.textContent = `${r.emoji} ${r.short}`;
-      b.title = `${r.code}　${r.start} → ${r.end}`;
-      b.onclick = () => { pickPeriod(r); preview(); };
-      box.appendChild(b);
-    });
-    syncChips();
-  }).catch(() => {});
+}
+// 經典名場面：一鍵套用代號 + 固定期間
+function renderRides() {
+  const box = $('rideChips');
+  box.innerHTML = '';
+  rideList.filter((r) => isUS(r.code) === (market === 'us')).forEach((r) => {
+    const b = document.createElement('button');
+    b.className = 'chip';
+    b.dataset.ride = `${r.code}|${r.start}|${r.end}`;
+    b.textContent = `${r.emoji} ${r.short}`;
+    b.title = `${r.code}　${r.start} → ${r.end}`;
+    b.onclick = () => { pickPeriod(r); preview(); };
+    box.appendChild(b);
+  });
+}
+// 雙股 PK：快速組合
+function renderDuels() {
+  $('duelChips').innerHTML = '';
+  (market === 'us' ? US_DUELS : DUELS).forEach(([a, b, label]) => {
+    const el = document.createElement('button');
+    el.className = 'chip';
+    el.dataset.duel = `${a}|${b}`;
+    el.textContent = label;
+    el.onclick = () => {
+      if (el.classList.contains('on')) setVs('');
+      else { ui.code = a; $('codeInput').value = isPreset(a) ? '' : a; setVs(b); }
+      syncChips(); preview();
+    };
+    $('duelChips').appendChild(el);
+  });
+}
+function buildMenu() {
+  setMarket(isUS(ui.code) || isUS(ui.vs || '') ? 'us' : 'tw'); // 台美 PK 收在美股清單
+  seg('marketSeg', (m) => { // 切市場：直接換到那邊的第一檔，期間回到 1 年
+    if (m === market) return;
+    setMarket(m);
+    $('presetChips').firstElementChild.click();
+  });
+  loadRides().then((list) => { rideList = list; renderRides(); syncChips(); }).catch(() => {});
   const dl = $('codeList');
   const fill = () => {
     dl.innerHTML = '';
@@ -645,27 +693,17 @@ function buildMenu() {
   fill();
   loadNames().then((j) => { NAMES = { ...j, ...KNOWN }; fill(); });
   $('codeInput').addEventListener('change', (e) => {
-    const v = e.target.value.trim().toUpperCase();
-    if (!v) return;
-    ui.code = v.split(/\s/)[0];
+    if (!e.target.value.trim()) return;
+    const code = toCode(e.target.value);
+    if (!CODE_RE.test(code)) { $('menuMsg').textContent = `😵 找不到「${e.target.value.trim()}」，改填代號試試，例如 2330、NVDA`; return; }
+    ui.code = code;
+    e.target.value = code;
     if (ui.vs === ui.code) setVs('');
     syncChips(); preview();
   });
-  // 雙股 PK：快速組合 + 自己填第二檔
-  DUELS.forEach(([a, b, label]) => {
-    const el = document.createElement('button');
-    el.className = 'chip';
-    el.dataset.duel = `${a}|${b}`;
-    el.textContent = label;
-    el.onclick = () => {
-      if (el.classList.contains('on')) setVs('');
-      else { ui.code = a; $('codeInput').value = PRESETS.some((p) => p.code === a) ? '' : a; setVs(b); }
-      syncChips(); preview();
-    };
-    $('duelChips').appendChild(el);
-  });
   $('vsInput').addEventListener('change', (e) => {
-    const v = e.target.value.trim().toUpperCase().split(/\s/)[0];
+    const v = e.target.value.trim() && toCode(e.target.value);
+    if (v && !CODE_RE.test(v)) { $('menuMsg').textContent = `😵 找不到「${e.target.value.trim()}」，改填代號試試，例如 0056、NVDA`; return; }
     if (v && v === ui.code) { $('menuMsg').textContent = '😵 自己跟自己比沒有輸贏，換一檔當對手'; e.target.value = ui.vs; return; }
     setVs(v); syncChips(); preview();
   });
@@ -712,7 +750,7 @@ function buildMenu() {
   // 套用網址帶進來的設定
   [...$('rangeSeg').children].forEach((b) => b.classList.toggle('on', b.dataset.v === ui.range));
   if (ui.range === 'custom') { $('dateRow').classList.remove('hidden'); $('dateStart').value = ui.start; $('dateEnd').value = ui.end; }
-  if (!PRESETS.some((p) => p.code === ui.code)) $('codeInput').value = ui.code;
+  if (!isPreset(ui.code)) $('codeInput').value = ui.code;
   seg('guessSeg', (v) => (ui.guess = v));
   seg('modeSeg', (v) => (ui.mode = v));
   $('btnGo').onclick = startRide;
@@ -720,7 +758,7 @@ function buildMenu() {
 function pickPeriod(r) {
   setVs('');
   ui.code = r.code; ui.range = 'custom'; ui.start = r.start; ui.end = r.end;
-  $('codeInput').value = PRESETS.some((p) => p.code === r.code) ? '' : r.code;
+  $('codeInput').value = isPreset(r.code) ? '' : r.code;
   [...$('rangeSeg').children].forEach((x) => x.classList.toggle('on', x.dataset.v === 'custom'));
   $('dateRow').classList.remove('hidden'); $('dateStart').value = r.start; $('dateEnd').value = r.end;
   syncChips();
@@ -740,12 +778,15 @@ function seg(id, fn) {
 }
 // 選單上的快速 PK 組合（完整清單在 /vs/）
 const DUELS = [['0050', '0056', '0050 vs 0056'], ['2330', '2317', '台積電 vs 鴻海'], ['2603', '2609', '長榮 vs 陽明'], ['00878', '00919', '00878 vs 00919']];
+const US_DUELS = [['NVDA', 'AMD', '輝達 vs 超微'], ['SPY', 'QQQ', 'SPY vs QQQ'], ['0050', 'VOO', '0050 vs VOO'], ['2330', 'TSM', '台積電 vs ADR'], ['2330', 'NVDA', '台積電 vs 輝達'], ['KO', 'PEP', '可口可樂 vs 百事']];
 function setVs(code) {
   ui.vs = code;
   $('vsInput').value = code;
   $('vsClear').classList.toggle('hidden', !code);
 }
 function syncChips() {
+  const both = $('duelChips').querySelector(`[data-duel="${ui.code}|${ui.vs}"]`); // 台美 PK 收在美股清單，選了不要跳回台股
+  if (!both) setMarket(isUS(ui.code) ? 'us' : 'tw');
   [...$('duelChips').children].forEach((b) => b.classList.toggle('on', b.dataset.duel === `${ui.code}|${ui.vs}`));
   const rk = ui.range === 'custom' ? `${ui.code}|${ui.start}|${ui.end}` : '';
   const onRide = [...$('rideChips').children].some((b) => b.dataset.ride === rk);
@@ -771,7 +812,7 @@ async function preview() {
     const len = `${d.points.length} ${d.interval === '1wk' ? '週' : '個交易日'}`;
     const old = d.stale ? `　⏳ 資料源忙線，先用 ${d.stale} 的資料` : d.simulated ? '　⚠️ 本機連不到資料源，這是模擬軌道' : '';
     if (d.rival) {
-      $('menuMsg').innerHTML = `⚔️ ${d.zhName} vs ${d.rival.name}：${len}，含股利一起算。發車後揭曉${d.rival.late ? `（${d.rival.late}比較晚上市，從 ${fmtDate(d.points[0].t)} 開始比）` : ''}${old}`;
+      $('menuMsg').innerHTML = `⚔️ ${d.zhName} vs ${d.rival.name}：${len}，含股利一起算${d.fx ? '，各用自己的幣別' : ''}。發車後揭曉${d.rival.late ? `（${d.rival.late}比較晚上市，從 ${fmtDate(d.points[0].t)} 開始比）` : ''}${old}`;
     } else $('menuMsg').innerHTML = `${d.displayName}：${len}，期間 <span class="${cls(r)}">${fmtPct(r)}</span>${old}`;
     return track;
   } catch (e) {
@@ -1040,7 +1081,7 @@ function say(text, ms = 2600, force = false) {
 }
 
 function onNewDay(d) {
-  const { closes, N, weekly } = track;
+  const { closes, N, weekly } = track, us = track.data.us;
   if (d < 0) return;
   const dd = Math.min(d, track.T - 1);
   const price = closes[dd];
@@ -1072,11 +1113,11 @@ function onNewDay(d) {
     }
     return;
   }
-  const gap = !weekly && Math.abs(chg) > 0.105; // 超過漲跌幅限制 → 除權息、減資等缺口，不算漲跌停
+  const gap = !weekly && !us && Math.abs(chg) > 0.105; // 超過漲跌幅限制 → 除權息、減資等缺口，不算漲跌停
   if (!weekly && !gap) {
     if (chg <= -0.05) unlock('drop5');
-    if (chg <= -0.095) unlock('limitdown');
-    if (chg >= 0.095) unlock('limitup');
+    if (!us && chg <= -0.095) unlock('limitdown');
+    if (!us && chg >= 0.095) unlock('limitup');
   }
   if (!gap) { ride.bestDay = Math.max(ride.bestDay, chg); ride.worstDay = Math.min(ride.worstDay, chg); }
 
@@ -1104,6 +1145,7 @@ function onNewDay(d) {
   const fwd = closes[ahead] / price - 1;
   const u = weekly ? '週' : '日';
   if (gap) say(chg < 0 ? `✂️ 除權息缺口 ${fmtPct(chg)}：股價往下跳，配到的股利會補回來` : `🔼 跳空缺口 ${fmtPct(chg)}（減資、分割後恢復交易之類）`, 3200, true);
+  else if (us && !weekly && Math.abs(chg) >= 0.095) say(chg > 0 ? `🚀 ${dayText(dd)} 單日狂飆 ${fmtPct(chg)}！美股沒有漲停這回事` : `🕳️ 單日崩跌 ${fmtPct(chg)}！美股沒有跌停，跌多深算多深`, 3000, true);
   else if (!weekly && Math.abs(chg) >= 0.095) { say(chg > 0 ? `🧨 ${dayText(dd)} 漲停！${fmtPct(chg)}` : `🕳️ 跌停！${fmtPct(chg)}，有人在尖叫`, 3000, true) }
   else if (chg <= (weekly ? -0.08 : -0.04)) { say(`📉 單${u}重挫 ${fmtPct(chg)}，自由落體！`) }
   else if (chg >= (weekly ? 0.08 : 0.04)) say(`📈 單${u}大漲 ${fmtPct(chg)}，衝啊！`);
@@ -1121,7 +1163,7 @@ function addCar() {
   const lines = {
     '🥬': [`🥬 韭菜看到新高衝進來了！列車接到 ${n} 節`, `🥬 又一顆韭菜上車，排隊等著被割（${n} 節）`],
     '🧑': [`🧑 上班族看到新聞追高上車，現在 ${n} 節`, `🧑 「我同事說會漲」——第 ${n} 節車廂已掛上`],
-    '👵': [`👵 菜籃族阿嬤也上車了，列車 ${n} 節`, `👵 阿嬤：「台積電我從 50 塊抱到現在」（${n} 節）`],
+    '👵': [`👵 菜籃族阿嬤也上車了，列車 ${n} 節`, track.data.us ? `👵 阿嬤：「複委託我早就開好了」（${n} 節）` : `👵 阿嬤：「台積電我從 50 塊抱到現在」（${n} 節）`],
   }[p] || [`${p} 連路過的都忍不住上車，共 ${n} 節`];
   say(pick(lines), 2600, true);
   sfx.blip?.(400, 900, 0.18, 'square', 0.07);
@@ -1342,7 +1384,8 @@ function finishRide(gameOver = false) {
   unlock('first');
   if (data.code === '2330') unlock('tsmc');
   if (data.code === '0050') unlock('etf50');
-  if (!PRESETS.some((p) => p.code === data.code)) unlock('custom');
+  if (!isPreset(data.code)) unlock('custom');
+  if (data.us) unlock('wallst');
   if (store.addStock(data.code) >= 5) unlock('collector');
   if (spanDays(data.start, data.end) >= 365 * 5 - 10) unlock('marathon');
   if (ride.maxDD <= -0.3) unlock('diamond');
@@ -1358,12 +1401,12 @@ function finishRide(gameOver = false) {
 }
 
 // 整段期間的統計：直接從資料算，中途用小地圖跳過的日子也不會漏
-function periodStats(closes, weekly) {
+function periodStats(closes, weekly, us) {
   let max = closes[0], mdd = 0, highs = 0, best = 0, worst = 0;
   closes.forEach((c, i) => {
     if (!i) return;
     const chg = c / closes[i - 1] - 1;
-    if (weekly || Math.abs(chg) <= 0.105) { best = Math.max(best, chg); worst = Math.min(worst, chg); }
+    if (weekly || us || Math.abs(chg) <= 0.105) { best = Math.max(best, chg); worst = Math.min(worst, chg); }
     if (c > max) { max = c; if (i > 3) highs++; }
     mdd = Math.min(mdd, c / max - 1);
   });
@@ -1371,8 +1414,8 @@ function periodStats(closes, weekly) {
 }
 
 function showSummary({ gameOver, ret, bonus, best, isBest }) {
-  const st = periodStats(track.closes.slice(0, track.N), track.weekly);
-  const rv = track.rival && { ...track.rival, ...periodStats(track.rival.closes, track.weekly) };
+  const st = periodStats(track.closes.slice(0, track.N), track.weekly, track.data.us);
+  const rv = track.rival && { ...track.rival, ...periodStats(track.rival.closes, track.weekly, isUS(track.rival.code)) };
   const vsWin = rv && Math.round(ret * 1000) - Math.round(rv.ret * 1000); // 以顯示的小數一位為準
   const headline = rv && (vsWin === 0 ? '平手！' : `${vsWin > 0 ? track.data.zhName : rv.name}贏了 ${(Math.abs(vsWin) / 10).toFixed(1)} 個百分點`);
   const { N, data, pred } = track;
@@ -1396,7 +1439,7 @@ function showSummary({ gameOver, ret, bonus, best, isBest }) {
     <div class="muted">${data.displayName} · ${fmtDate(track.times[0])} → ${fmtDate(track.times[N - 1])}${data.simulated ? ' · 模擬資料' : ''}${ride.outro ? (ride.outro.kind === 'fly' ? ' · 🚀 最後一飛衝天' : ' · 🕳️ 最後直接掉下去') : ''}</div>
     ${gameBox}${my ? guessLine : ''}
     ${rv ? `<div class="vsbox">${[[data.zhName, data.code, st, vsWin > 0], [rv.name, rv.code, rv, vsWin < 0]].map(([n, c, x, w]) => `<div class="${w ? 'win' : ''}"><span>${w ? '🏆 ' : ''}${n} <small>${c}</small></span><b class="${cls(x.ret)}">${fmtPct(x.ret, 1)}</b><small>最大回檔 ${fmtPct(x.mdd, 1)}</small></div>`).join('')}</div>
-    <div class="muted">兩檔都把股利加回去算（還原權息），未扣手續費和稅。過去表現不代表未來。</div>` : ''}
+    <div class="muted">兩檔都把股利加回去算（還原權息），未扣手續費和稅。${data.fx ? '台股用台幣、美股用美元計算，沒有換匯。' : ''}過去表現不代表未來。</div>` : ''}
     ${sparkline()}
     <div class="stats">
       <div class="stat"><span>${rv ? '含息報酬' : '期間漲跌'}</span><b class="${cls(ret)}">${fmtPct(ret, 1)}</b></div>
@@ -1416,7 +1459,7 @@ function showSummary({ gameOver, ret, bonus, best, isBest }) {
     <div class="btnrow">${my ? '<button class="primary" id="shareBtn"><svg><use href="#i-share"/></svg> 分享戰績（不爆雷）</button><button id="againBtn">看有名字的版本</button>' : '<button class="primary" id="againBtn">再坐一次</button><button id="shareBtn"><svg><use href="#i-share"/></svg> 分享這趟</button>'}<button id="cardBtn" class="${my ? 'hidden' : ''}">📸 成績圖卡</button><button id="otherBtn">換一檔</button></div>
     <div id="cardBox" class="cardbox hidden"></div>
     <a class="promo" href="https://sectools.tw/tools?utm_source=stockcoaster&amp;utm_medium=referral&amp;utm_campaign=summary" target="_blank" rel="noopener"><span class="gicon sm">🧰</span><span>還沒玩夠？<b>SecTools.tw</b> 有火車駕駛、飛行模擬、資安扭蛋機，免費隨點即玩</span><svg><use href="#i-arrow"/></svg></a>
-    <div class="disclaimer">股價資料來源：FinMind（原始資料：臺灣證券交易所、證券櫃檯買賣中心），可能有延遲，已自動還原分割。AI 預測是統計玩具，純屬娛樂，不構成任何投資建議。<a href="${new URL('disclaimer/', APP_ROOT).href}">免責聲明</a>・<a href="${new URL('about/', APP_ROOT).href}">關於本站</a></div>`;
+    <div class="disclaimer">股價資料來源：FinMind${data.us && !data.fx ? '（美股）' : `（原始資料：臺灣證券交易所、證券櫃檯買賣中心${data.fx ? '；另含美股' : ''}）`}，可能有延遲，已自動還原分割。AI 預測是統計玩具，純屬娛樂，不構成任何投資建議。<a href="${new URL('disclaimer/', APP_ROOT).href}">免責聲明</a>・<a href="${new URL('about/', APP_ROOT).href}">關於本站</a></div>`;
   setTimeout(() => { $('summary').classList.remove('hidden'); document.body.classList.add('summary-open'); $('toasts').innerHTML = ''; $('oracleMini').classList.add('collapsed'); }, 1000);
   $('againBtn').onclick = my ? () => { goHome(); startDaily(); } : () => { $('summary').classList.add('hidden'); document.body.classList.remove('summary-open'); beginRide(); };
   $('otherBtn').onclick = goHome;
@@ -1554,11 +1597,14 @@ const TRIVIA = [
   '台積電長期占加權指數權重三成以上，被暱稱「護國神山」。',
   '「除權息」後股價回到除息前的價位，叫做「填息」。',
   '上市股票在 Yahoo 的代號是 .TW，上櫃是 .TWO。',
+  '美股個股沒有漲跌停，但大盤跌 7%、13%、20% 會觸發熔斷。',
+  '台積電 ADR（TSM）1 單位等於 5 股台積電。',
+  '美股代號最短只有一個字母，例如 Visa 是 V、福特是 F。',
 ];
 let logoClicks = 0;
 $('logo').addEventListener('click', () => {
   logoClicks++;
-  if (logoClicks % 7 === 0) { unlock('curious'); toast('📚', '台股冷知識', TRIVIA[Math.floor(Math.random() * TRIVIA.length)]); }
+  if (logoClicks % 7 === 0) { unlock('curious'); toast('📚', '股市冷知識', TRIVIA[Math.floor(Math.random() * TRIVIA.length)]); }
 });
 
 // ---------- 街道、彩蛋 hotspot ----------
@@ -1569,9 +1615,10 @@ function onHonk(c) {
   const sx = c.x - camX;
   if (sx < 0 || sx > W) return;
   sfx.blip?.(520, 480, 0.12, 'square', 0.05);
-  if (!ride.sanbaoSaid) { ride.sanbaoSaid = true; say(pick(SANBAO_LINES), 2600); }
+  if (!ride.sanbaoSaid) { ride.sanbaoSaid = true; say(pick(track.map === 'newyork' ? NY_LINES : SANBAO_LINES), 2600); }
 }
 const SANBAO_LINES = ['🛵 底下有三寶在亂切車道，大家小心！', '🛵 三寶逆向中，比股價還難預測', '🛵 叭叭！機車大軍出沒，三寶請自重', '🛵 那台三寶跟這檔股票一樣，方向燈從來不打'];
+const NY_LINES = ['🚕 紐約計程車在按喇叭，這裡人人都趕時間', '🛵 台灣三寶騎到曼哈頓了，請小心', '🚕 華爾街旁邊塞車中，股價倒是跑得很快'];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const tip = document.createElement('div');
 tip.className = 'tip glass hidden';
@@ -1651,7 +1698,7 @@ if (new URLSearchParams(location.search).has('og')) {
   document.documentElement.classList.add('og');
   const d = document.createElement('div');
   d.className = 'og-title';
-  d.innerHTML = '<b>股市雲霄飛車</b><span>把台股走勢變成像素雲霄飛車・紅漲綠跌・AI 走勢推演</span>';
+  d.innerHTML = '<b>股市雲霄飛車</b><span>把台股、美股走勢變成像素雲霄飛車・紅漲綠跌・AI 走勢推演</span>';
   document.body.appendChild(d);
 }
 

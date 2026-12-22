@@ -173,11 +173,14 @@ def build(out, stocks, snaps):
 
     def name(c):
         return content._name(c, stocks)
+
+    def label(c):  # IBM 這種名字就是代號的，不要寫兩次
+        return c if name(c) == c else f"{name(c)} {c}"
     for code in prices.codes():
         if code in snaps:  # 跟單檔模式一樣：不含股利，只還原分割
-            c = [p for d, p in prices.adjusted({**snaps[code], "ev": []}) if d >= since]
+            c = [p for d, p in prices.price_only(snaps[code]) if d >= since]
             if len(c) >= 20:
-                save(code, c, f"{name(code)} {code}", f"近一年股價走勢（到 {snaps[code]['last'].replace('-', '/')}）", _pct(c))
+                save(code, c, label(code), f"近一年股價走勢（到 {snaps[code]['last'].replace('-', '/')}）", _pct(c))
     seed, wave = 5, [100.0]  # 每日神秘股：編一段假走勢當封面，不透露任何一題
     for i in range(240):
         seed = (seed * 1664525 + 1013904223) % 2 ** 32
@@ -186,8 +189,8 @@ def build(out, stocks, snaps):
     for r in content.RIDES:
         s = snaps.get(f"ride-{r['slug']}")
         if s:
-            c = [p for _, p in prices.adjusted({**s, "ev": []})]
-            save(f"ride-{r['slug']}", c, r["short"], f"{name(r['code'])} {r['code']}　{r['start'][:7].replace('-', '/')} → {r['end'][:7].replace('-', '/')}", _pct(c))
+            c = [p for _, p in prices.price_only(s)]
+            save(f"ride-{r['slug']}", c, r["short"], f"{label(r['code'])}　{r['start'][:7].replace('-', '/')} → {r['end'][:7].replace('-', '/')}", _pct(c))
     for p in content.PAIRS:
         a, b = p["codes"]
         if a in snaps and b in snaps:

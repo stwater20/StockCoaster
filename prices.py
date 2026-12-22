@@ -15,6 +15,7 @@ import urllib.request
 
 import content
 import seo
+import us
 
 API = "https://api.finmindtrade.com/api/v4/data"
 CACHE = os.path.join(seo.ROOT, ".cache", "prices")
@@ -25,7 +26,7 @@ YEARS = 10
 def codes():
     """要抓的代號：選單、主題、PK 頁出現過的都算。"""
     out = set(seo.KNOWN) | set(seo.POPULAR) | {c for t in content.THEMES for c in t["codes"]}
-    out |= {c for p in content.PAIRS for c in p["codes"]}
+    out |= {c for p in content.PAIRS for c in p["codes"]}  # 美股清單已併進 KNOWN
     return sorted(out)
 
 
@@ -52,6 +53,9 @@ def finmind(dataset, code, start, end):
 
 
 def daily(code, start, end):
+    if us.is_us(code):  # 美股：歷史價已還原分割，另附還原股利的 Adj_Close
+        return [{"date": d["date"], "close": d["Close"], "adj": d["Adj_Close"], "Trading_Volume": d["Volume"]}
+                for d in finmind("USStockPrice", code, start, end) if d["Close"] > 0 and d["Adj_Close"] > 0]
     return [d for d in finmind("TaiwanStockPrice", code, start, end) if d["close"] > 0]
 
 
@@ -86,14 +90,15 @@ def pack(code, name, rows, ev, built=None):
     days = [datetime.date.fromisoformat(r["date"]) for r in rows]
     return {"code": code, "name": name, "built": built or int(time.time()), "base": rows[0]["date"], "last": rows[-1]["date"],
             "d": [0] + [(b - a).days for a, b in zip(days, days[1:])],
-            "c": [r["close"] for r in rows], "v": [round(r["Trading_Volume"] / 1000) for r in rows], "ev": ev}
+            "c": [r["close"] for r in rows], "v": [round(r["Trading_Volume"] / 1000) for r in rows], "ev": ev,
+            **({"a": [r["adj"] for r in rows]} if "adj" in rows[0] else {})}
 
 
-def last_update(now=None):
-    """最近一次「資料應該已經更新」的時間：平日 18:30（台北）。前端 data.js 有同一條規則。"""
+def last_update(now=None, abroad=False):
+    """最近一次「資料應該已經更新」的時間（台北）：台股平日 18:30，美股週二到週六早上 7 點。前端 data.js 有同一條規則。"""
     now = now or datetime.datetime.now(TPE)
-    t = now.replace(hour=18, minute=30, second=0, microsecond=0)
-    while t > now or t.weekday() >= 5:
+    t = now.replace(hour=7 if abroad else 18, minute=0 if abroad else 30, second=0, microsecond=0)
+    while t > now or t.weekday() in ((6, 0) if abroad else (5, 6)):
         t -= datetime.timedelta(days=1)
     return int(t.timestamp())
 
@@ -118,7 +123,7 @@ def load(stocks):
     today = datetime.datetime.now(TPE).date()
     start = (today - datetime.timedelta(days=YEARS * 366 + 10)).isoformat()
     end = today.isoformat()
-    fresh = last_update()
+    fresh = {abroad: last_update(abroad=abroad) for abroad in (False, True)}
     stat = {"new": 0, "reused": 0, "stale": 0, "missing": []}
 
     def ride(r):  # 名場面期間固定，抓過一次就不會再變
@@ -135,14 +140,14 @@ def load(stocks):
 
     def stock(code):
         old = _cached(code)
-        if old and old["built"] >= fresh:
+        if old and old["built"] >= fresh[us.is_us(code)]:
             return code, old, "reused"
         try:
             rows = daily(code, start, end)
             if len(rows) < 10:
                 return code, old, "stale"
             ev = {d: k for d, k in (old or {}).get("ev", [])}
-            if any(d not in ev and not is_split(rows, d) for d in event_days(rows)):
+            if not us.is_us(code) and any(d not in ev and not is_split(rows, d) for d in event_days(rows)):
                 ev.update((d, k) for d, k in events(code, start, end))
             name = stocks.get(code, {}).get("name") or seo.KNOWN.get(code, code)
             return code, _save(code, pack(code, name, rows, sorted([d, k] for d, k in ev.items() if d > rows[0]["date"]))), "new"
@@ -169,6 +174,8 @@ def adjusted(snap):
     for d, c in zip(snap["d"], snap["c"]):
         day += datetime.timedelta(days=d)
         out.append([day.isoformat(), c])
+    if us.is_us(snap["code"]):  # 美股資料本身就還原好了；沒有漲跌停，單日腰斬、翻倍都可能是真的，不能當成分割
+        return [[d, a] for (d, _), a in zip(out, snap.get("a") or snap["c"])]
     ev, m = dict(snap["ev"]), 1.0
     raw = [c for _, c in out]
     for i in range(len(out) - 1, 0, -1):
@@ -181,6 +188,11 @@ def adjusted(snap):
                 m *= r
         out[i - 1][1] = raw[i - 1] * m
     return out
+
+
+def price_only(snap):
+    """不含股利、只還原分割，跟單檔模式畫面上的走勢一樣。"""
+    return adjusted({**snap, "ev": [], "a": None})
 
 
 def stats(series, years):

@@ -1,4 +1,6 @@
-// 台股資料：熱門清單、期間計算、抓取（FinMind；本機開發另有 Yahoo 代理與離線模擬）
+// 台股、美股資料：熱門清單、期間計算、抓取（FinMind；本機開發另有 Yahoo 代理與離線模擬）
+// 台股代號一律數字開頭、美股一律英文字母開頭，用這點分辨市場
+export const isUS = (code) => /^[A-Z]/.test(code);
 export const PRESETS = [
   { code: '2330', name: '台積電', tag: '護國神山' },
   { code: '0050', name: '元大台灣50', tag: 'ETF' },
@@ -8,6 +10,17 @@ export const PRESETS = [
   { code: '2382', name: '廣達', tag: 'AI' },
   { code: '0056', name: '元大高股息', tag: 'ETF' },
   { code: '00878', name: '國泰永續高股息', tag: 'ETF' },
+];
+
+export const US_PRESETS = [
+  { code: 'NVDA', name: '輝達', tag: 'AI 晶片' },
+  { code: 'TSLA', name: '特斯拉', tag: '' },
+  { code: 'AAPL', name: '蘋果', tag: '' },
+  { code: 'TSM', name: '台積電 ADR', tag: '' },
+  { code: 'MSFT', name: '微軟', tag: '' },
+  { code: 'GOOGL', name: 'Google', tag: '' },
+  { code: 'SPY', name: '標普 500', tag: 'ETF' },
+  { code: 'QQQ', name: '那斯達克 100', tag: 'ETF' },
 ];
 
 export const KNOWN = {
@@ -62,11 +75,11 @@ const once = (fn) => { let p; return () => (p ||= fn()); };
 export const loadRides = once(() => getJSON('rides.json').catch(() => []));
 export const loadNames = once(() => getJSON('stocks.json').catch(() => ({})));
 
-// 最近一次「資料應該已經更新」的時間：平日 18:30（台北），跟 prices.py 的 last_update 同一條規則
-export function lastUpdate(now = Date.now()) {
+// 最近一次「資料應該已經更新」的時間（台北）：台股平日 18:30，美股週二到週六早上 7 點。跟 prices.py 的 last_update 同一條規則
+export function lastUpdate(now = Date.now(), us = false) {
   const t = new Date(now + 8 * 3600e3); // 用 UTC 欄位當台北時間
-  t.setUTCHours(18, 30, 0, 0);
-  while (t.getTime() - 8 * 3600e3 > now || [0, 6].includes(t.getUTCDay())) t.setUTCDate(t.getUTCDate() - 1);
+  t.setUTCHours(us ? 7 : 18, us ? 0 : 30, 0, 0);
+  while (t.getTime() - 8 * 3600e3 > now || (us ? [0, 1] : [0, 6]).includes(t.getUTCDay())) t.setUTCDate(t.getUTCDate() - 1);
   return (t.getTime() - 8 * 3600e3) / 1000;
 }
 
@@ -80,11 +93,12 @@ export function pack(rows) {
     base: rows[0].date, last: rows[rows.length - 1].date,
     d: rows.map((r, i) => (i ? day(r.date) - day(rows[i - 1].date) : 0)),
     c: rows.map((r) => r.close), v: rows.map((r) => Math.round(r.Trading_Volume / 1000)),
+    ...(rows[0].adj && { a: rows.map((r) => r.adj) }), // 美股：還原股利後的收盤價
   };
 }
-export function unpack(s) {
+export function unpack(s, adj) {
   let t = stamp(s.base);
-  return s.c.map((c, i) => point((t += s.d[i] * 86400), c, s.v[i] * 1000));
+  return (adj && s.a ? s.a : s.c).map((c, i) => point((t += s.d[i] * 86400), c, s.v[i] * 1000));
 }
 
 // 存在訪客裝置上的股價；無痕模式或空間不足時只留在記憶體
@@ -116,7 +130,9 @@ async function ask(dataset, code, start, end) {
   if (!r.ok || body.status !== 200) throw new DataError(`抓不到 ${code}：${body.msg || r.status}`);
   return body.data;
 }
-const prices = async (code, start, end) => (await ask('TaiwanStockPrice', code, start, end)).filter((d) => d.close > 0);
+const prices = async (code, start, end) => (isUS(code)
+  ? (await ask('USStockPrice', code, start, end)).filter((d) => d.Close > 0 && d.Adj_Close > 0).map((d) => ({ date: d.date, close: d.Close, adj: d.Adj_Close, Trading_Volume: d.Volume }))
+  : (await ask('TaiwanStockPrice', code, start, end)).filter((d) => d.close > 0));
 // 除權息與減資：[日期, 參考價 ÷ 前一天收盤]
 async function events(code, start, end) {
   const [div, red] = await Promise.all([
@@ -130,27 +146,34 @@ async function events(code, start, end) {
 
 // 取得涵蓋 start~end 的收盤資料：裝置上有就用裝置上的，沒有或過期才問 FinMind
 async function series(code, start, end, adj) {
-  const now = Math.floor(Date.now() / 1000), today = ymd(todayTPE()), open = end >= today;
-  const covers = (s) => !!s && s.from <= start && (end <= s.last || (s.open ? s.at >= lastUpdate() : end <= s.to));
+  const now = Math.floor(Date.now() / 1000), today = ymd(todayTPE()), open = end >= today, us = isUS(code);
+  const due = lastUpdate(undefined, us);
+  // 美股更新時間不固定：過了 7 點還沒看到昨晚的收盤，就每小時再問一次（遇到休市也只是多問幾次）
+  const fresh = (s) => s.at >= due && (!us || now - s.at < 3600 || s.last >= ymd(new Date((due - 16 * 3600) * 1000)));
+  const covers = (s) => !!s && s.from <= start && (end <= s.last || (s.open ? fresh(s) : end <= s.to));
   let key = code, s = disk.get(code);
   if (!open && !covers(s)) { key = `${code}|${start}|${end}`; s = disk.get(key); } // 固定的歷史期間另外存，不會過期
   try {
     if (!covers(s)) {
-      const old = s && s.from <= start ? s : null; // 收盤價不會再變：只補最後一天之後的
+      let old = s && s.from <= start ? s : null; // 收盤價不會再變：只補最後一天之後的
       const year = resolveDates({ range: '1y' }).start;
-      const from = old ? old.last : open && year < start ? year : start; // 至少抓一年，切換 3 個月／半年／今年就不必重抓
-      const rows = await prices(code, from, end);
+      let from = old ? old.last : open && year < start ? year : start; // 至少抓一年，切換 3 個月／半年／今年就不必重抓
+      let rows = await prices(code, from, end);
+      if (us && old && rows.length && (rows[0].date !== old.last || rows[0].close !== old.c.at(-1) || rows[0].adj !== old.a.at(-1))) {
+        from = old.from; old = null; // 美股遇到分割或配息，過去的價格會整段重算：接不起來就整段重抓
+        rows = await prices(code, from, end);
+      }
       if (!rows.length && !old) throw new DataError(`找不到 ${code} 在這段期間的交易資料（可能代號不存在）`);
       const fresh = old ? rows.filter((r) => r.date > old.last) : rows;
       const more = fresh.length ? pack(fresh) : null;
       const joined = !old ? more : !more ? {} : {
-        last: more.last, c: old.c.concat(more.c), v: old.v.concat(more.v),
+        last: more.last, c: old.c.concat(more.c), v: old.v.concat(more.v), ...(old.a && { a: old.a.concat(more.a) }),
         d: old.d.concat((Date.parse(more.base) - Date.parse(old.last)) / 864e5, more.d.slice(1)),
       };
       s = { ...(old || { from }), ...joined, to: end, open, at: now };
       disk.put(key, s);
     }
-    if (adj && !(s.ev && s.evTo >= s.last)) {
+    if (adj && !us && !(s.ev && s.evTo >= s.last)) {
       const since = s.ev ? s.evTo : s.from;
       const more = await events(code, since, s.to);
       s = { ...s, ev: [...new Map([...(s.ev || []), ...more])], evTo: s.to };
@@ -158,7 +181,7 @@ async function series(code, start, end, adj) {
     }
     return s;
   } catch (e) {
-    if (s && s.from <= start && s.last > start && (!adj || s.ev)) return { ...s, stale: true }; // 忙線：先用裝置上的舊資料
+    if (s && s.from <= start && s.last > start && (!adj || s.ev || s.a)) return { ...s, stale: true }; // 忙線：先用裝置上的舊資料
     throw e;
   }
 }
@@ -166,7 +189,7 @@ async function series(code, start, end, adj) {
 // adj：還原權息（把股利加回去），雙股 PK 用
 const cache = new Map();
 export function loadStock(code, q) {
-  code = code.toUpperCase().replace(/\.TWO?$/, '');
+  code = code.toUpperCase().replace(/\.TWO?$/, '').replace('.', '-');
   const { start, end } = resolveDates(q);
   const key = [code, start, end, !!q.adj].join('|');
   if (!cache.has(key)) {
@@ -180,7 +203,7 @@ export function loadStock(code, q) {
 async function fetchStock(code, start, end, adj) {
   if (spanDays(start, end) < 14) throw new Error('期間太短，至少選兩週');
   const weekly = spanDays(start, end) > 3 * 366;
-  const done = (o) => ({ code, start, end, zhName: o.name, displayName: `${o.name} ${code}`, simulated: false, interval: weekly ? '1wk' : '1d', ...o });
+  const done = (o) => ({ code, start, end, zhName: o.name, displayName: o.name === code ? code : `${o.name} ${code}`, us: isUS(code), simulated: false, interval: weekly ? '1wk' : '1d', ...o });
 
   if (isLocal && !adj) {
     try {
@@ -199,10 +222,12 @@ async function fetchStock(code, start, end, adj) {
     throw new Error(globalThis.navigator?.onLine === false ? '你好像斷線了，接回網路再試一次' : BUSY);
   }
   const from = stamp(start) - 43200, to = stamp(end) + 43200;
-  let pts = unpack(raw).filter((p) => p.t >= from && p.t <= to);
+  let pts = unpack(raw, adj).filter((p) => p.t >= from && p.t <= to);
   if (pts.length < 10) throw new Error(`${code} 在這段期間的交易資料太少（可能代號不存在）`);
-  if (adj) pts = applyEvents(pts, raw.ev);
-  pts = adjustSplits(pts);
+  if (!isUS(code)) { // 美股資料本身已還原分割；而且沒有漲跌停，單日腰斬、翻倍都可能是真的
+    if (adj) pts = applyEvents(pts, raw.ev);
+    pts = adjustSplits(pts);
+  }
   if (weekly) pts = toWeekly(pts);
   return done({ points: pts, name: KNOWN[code] || (await loadNames())[code] || code, stale: raw.stale ? raw.last : '' });
 }
@@ -223,7 +248,7 @@ export function pairUp(a, b) {
     return b.points[j].c;
   });
   const late = Math.abs(a.points[0].t - b.points[0].t) > 20 * 86400 ? (a.points[0].t > b.points[0].t ? a : b).zhName : '';
-  return { ...a, points: pts, stale: a.stale || b.stale, rival: { code: b.code, name: b.zhName, closes, late } };
+  return { ...a, points: pts, stale: a.stale || b.stale, fx: a.us !== b.us, rival: { code: b.code, name: b.zhName, closes, late } };
 }
 
 // 還原權息：除權息／減資那天之前的股價，全部乘上「參考價 ÷ 前一天收盤」
@@ -283,5 +308,5 @@ function simulate(code, start, end, weekly) {
     pts.push({ t: Math.round(t0 + ((t1 - t0) * i) / days), o: p, h: p * 1.01, l: p * 0.99, c: p, v: 1e6 * (1 + rnd() * 4) });
   }
   const name = KNOWN[code] || code;
-  return { code, symbol: code, name, zhName: name, displayName: `${name}（模擬）`, interval: weekly ? '1wk' : '1d', points: pts, simulated: true, start, end };
+  return { code, symbol: code, name, zhName: name, displayName: `${name}（模擬）`, us: isUS(code), interval: weekly ? '1wk' : '1d', points: pts, simulated: true, start, end };
 }

@@ -6,6 +6,7 @@
 import datetime
 import json
 
+import us
 from seo import KNOWN, MARKET, SECTOOLS, _e, app_root, meta_head, render_app
 
 # ---------- 經典名場面：固定期間，一鍵重溫 ----------
@@ -92,6 +93,7 @@ RIDES = [
                "坐完再看「最大回檔」的數字：就算是十年大漲的股票，中途也要撐過好幾次心臟很痛的下坡。"],
      "watch": ["期間很長，會自動改用週 K，軌道比較平順", "2022 年那段明顯的下坡", "2023 年之後坡度變陡，這是 AI 行情"]},
 ]
+RIDES += us.RIDES
 RIDE_BY_SLUG = {r["slug"]: r for r in RIDES}
 
 # ---------- 雙股 PK：大家最常拿來比的組合 ----------
@@ -136,8 +138,9 @@ PAIRS = [
      "text": ["中華電是台股最有名的牛皮股，平常幾乎不太動，每年穩定配息。0050 則代表整個大盤。",
               "多頭時 0050 會把它甩得很遠，但看看大跌的那幾段，誰的車比較穩？"]},
 ]
+PAIRS += us.PAIRS
 for _p in PAIRS:
-    _p["slug"] = "-vs-".join(_p["codes"])
+    _p["slug"] = "-vs-".join(_p["codes"]).lower()
 PAIR_BY_SLUG = {p["slug"]: p for p in PAIRS}
 
 SNAPS = {}  # build.py 抓完股價後放進來；本機開發時是空的，相關表格就不顯示
@@ -185,6 +188,7 @@ THEMES = [
      "intro": "塑化、鋼鐵、水泥、食品，台灣經濟的老班底。跟著景氣循環上上下下，十年線坐起來很有故事。",
      "codes": ["1301", "1303", "1326", "6505", "2002", "1101", "1216", "9910", "9904", "2105", "1476"]},
 ]
+THEMES += us.THEMES
 THEME_BY_SLUG = {t["slug"]: t for t in THEMES}
 
 # 個股小註解（主題頁卡片與個股頁會用到）
@@ -209,6 +213,7 @@ NOTES = {
     "2412": "電信龍頭，低波動代表", "3045": "電信與有線電視", "4904": "電信", "2912": "便利商店龍頭", "1216": "食品與通路集團",
     "2207": "汽車代理龍頭", "1301": "台塑四寶之一", "1303": "台塑四寶之一", "1326": "台塑四寶之一", "6505": "台塑四寶之一，煉油",
     "2002": "鋼鐵龍頭", "1101": "水泥龍頭", "9910": "運動鞋代工", "9904": "運動鞋代工", "2105": "輪胎大廠", "1476": "機能布料",
+    **us.NOTES,
 }
 
 # ---------- 產業：FinMind 的產業別整併成好記的網址 ----------
@@ -258,6 +263,9 @@ GLOSSARY = [
     ("ETF", "etf", "指數股票型基金，一次買進一籃子股票。0050 是台灣 50 大，0056、00878 是高股息。"),
     ("上市／上櫃", "listing", "上市股票在證交所交易，上櫃股票在櫃買中心交易。兩種這裡都能坐。"),
     ("權值股", "heavyweight", "市值很大、對大盤指數影響很大的股票，例如台積電。它一動，整個台股都會跟著晃。"),
+    ("ADR", "adr", "外國公司在美國掛牌的存託憑證。台積電 ADR 代號是 TSM，1 單位等於 5 股台積電；換算後比台股貴叫溢價，便宜叫折價。"),
+    ("熔斷", "circuit-breaker", "美股大盤單日跌 7% 或 13% 會暫停交易 15 分鐘，跌 20% 當天直接收盤。像雲霄飛車跑到一半緊急煞車，讓大家冷靜一下。"),
+    ("軋空", "short-squeeze", "放空的人被迫買回股票，結果把股價越推越高。2021 年的 GameStop 是最有名的例子。"),
     ("景氣循環股", "cyclical", "獲利跟著景氣大起大落的產業，例如航運、鋼鐵、塑化、記憶體。坐起來落差特別大。"),
 ]
 
@@ -287,7 +295,7 @@ def _card(code, stocks, prefix, note=True):
         return ""
     n = NOTES.get(code) if note else ""
     mk = MARKET.get(info.get("market"), "")
-    sub = " · ".join(x for x in (code, mk, n) if x)
+    sub = " · ".join(x for x in ("" if info["name"] == code else code, mk, n) if x)
     return f'<a class="card" href="{prefix}{code}/"><b>{_e(info["name"])}</b><small>{_e(sub)}</small><span class="go">發車 →</span></a>'
 
 
@@ -309,7 +317,7 @@ def _name(code, stocks):
 
 def _pair_name(pair, stocks):
     """ETF 大家都叫代號，個股叫名字。"""
-    return " vs ".join(c if c.startswith("00") else _e(_name(c, stocks)) for c in pair["codes"])
+    return " vs ".join(c if c.startswith("00") or (us.STOCKS.get(c) or {}).get("industry") == "美股 ETF" else _e(_name(c, stocks)) for c in pair["codes"])
 
 
 def pairs_of(code):
@@ -335,7 +343,7 @@ def perf_table(codes, stocks):
     last = min(SNAPS[c]["last"] for c in codes)
     return (f'<div class="perf"><table><thead><tr><th></th>{head}</tr><tr><th></th>{"<th>報酬</th><th>最大回檔</th>" * len(codes)}</tr></thead>'
             f"<tbody>{rows}</tbody></table></div>"
-            f"<p><small>含股利（還原權息）計算，未扣手續費和稅，資料到 {last}。— 代表上市還不到那麼久。過去表現不代表未來。</small></p>") if rows else ""
+            f"<p><small>含股利（還原權息）計算，未扣手續費和稅，{'台股用台幣、美股用美元，沒有換匯，' if len({us.is_us(c) for c in codes}) == 2 else ''}資料到 {last}。— 代表上市還不到那麼久。過去表現不代表未來。</small></p>") if rows else ""
 
 
 def nav_html(prefix):
@@ -346,7 +354,7 @@ def nav_html(prefix):
     return (f'<h3>雙股 PK：誰跑得比較遠？</h3><ul class="stock-links">{pairs}</ul>'
             f'<h3>經典名場面：一鍵重溫</h3><ul class="stock-links">{rides}</ul>'
             f'<h3>主題路線</h3><ul class="stock-links">{themes}</ul>'
-            f'<p><a href="{prefix}industry/">📂 依產業找股票</a>・<a href="{prefix}learn/">📖 股市名詞小教室</a>・'
+            f'<p><a href="{prefix}us/">🇺🇸 美股路線</a>・<a href="{prefix}industry/">📂 依產業找台股</a>・<a href="{prefix}learn/">📖 股市名詞小教室</a>・'
             f'<a href="{prefix}daily/">🕵️ 每日神秘股</a>・<a href="{prefix}ride/">🎢 所有經典名場面</a>・<a href="{prefix}vs/">⚔️ 所有雙股 PK</a></p>'
             f'<p class="legal"><a href="{prefix}about/">關於本站</a>・<a href="{prefix}disclaimer/">免責聲明</a>・<a href="{prefix}privacy/">隱私權說明</a></p>')
 
@@ -371,7 +379,7 @@ PAGE = """<!doctype html>
 </head>
 <body>
   <header class="top"><a class="brand" href="{p}"><img src="{p}favicon.svg" alt="" width="28" height="28"> 股市雲霄飛車</a>
-    <nav><a href="{p}daily/">每日一題</a><a href="{p}ride/">名場面</a><a href="{p}vs/">PK</a><a href="{p}theme/">主題</a><a href="{p}learn/">小教室</a><a href="{p}about/">關於</a></nav></header>
+    <nav><a href="{p}daily/">每日一題</a><a href="{p}us/">美股</a><a href="{p}ride/">名場面</a><a href="{p}vs/">PK</a><a href="{p}theme/">主題</a><a href="{p}learn/">小教室</a><a href="{p}about/">關於</a></nav></header>
   <main>
     <nav class="crumbs">{crumbs}</nav>
     <h1>{h1}</h1>
@@ -379,7 +387,7 @@ PAGE = """<!doctype html>
     {body}
   </main>
   <footer>
-    <p>股價資料來源：FinMind（原始資料：臺灣證券交易所、證券櫃檯買賣中心）。AI 走勢推演為統計推估，純屬娛樂，不構成投資建議。</p>
+    <p>股價資料來源：FinMind（台股原始資料：臺灣證券交易所、證券櫃檯買賣中心）。AI 走勢推演為統計推估，純屬娛樂，不構成投資建議。</p>
     <p><a href="{p}about/">關於本站</a>・<a href="{p}disclaimer/">免責聲明</a>・<a href="{p}privacy/">隱私權說明</a></p>
     <p><a href="{sectools}" target="_blank" rel="noopener">🧰 SecTools.tw</a>：火車駕駛、飛行模擬、資安扭蛋機……更多免費小遊戲，免註冊隨點即玩</p>
   </footer>
@@ -424,10 +432,10 @@ def render_ride_index(site, stocks):
         f'<small>{_e((stocks.get(r["code"]) or {"name": r["code"]})["name"])} {r["code"]} · {r["start"][:7]} → {r["end"][:7]}</small>'
         f'<span>{_e(r["lede"])}</span><span class="go">重溫 →</span></a>' for r in RIDES)
     body = f'<div class="grid">{cards}</div>' + _more(p)
-    return _page(site, "ride/", p, "台股經典名場面：金融海嘯、疫情股災、航海王、台積電破千 – 股市雲霄飛車",
-                 "2008 金融海嘯、2020 疫情股災、2021 航海王、2022 升息熊市、2024 台積電破千、2025 關稅股災……台股歷史上最刺激的幾段走勢，做成像素雲霄飛車一鍵重溫。",
-                 "台股歷史,股災,金融海嘯,疫情股災,航海王,台積電破千,關稅股災,台股名場面",
-                 "台股經典名場面", "台股最刺激的幾段歷史走勢，鋪成雲霄飛車讓你一鍵重溫。坐過一次，比讀十篇新聞還有感。",
+    return _page(site, "ride/", p, "股市經典名場面：金融海嘯、航海王、台積電破千、GameStop 軋空 – 股市雲霄飛車",
+                 "2008 金融海嘯、2020 疫情股災、2021 航海王、2022 升息熊市、2024 台積電破千、2025 關稅股災，還有美股的網路泡沫、熔斷和 GameStop 軋空……股市史上最刺激的幾段走勢，做成像素雲霄飛車一鍵重溫。",
+                 "台股歷史,美股歷史,股災,金融海嘯,疫情股災,航海王,台積電破千,關稅股災,網路泡沫,GameStop",
+                 "股市經典名場面", "台股和美股最刺激的幾段歷史走勢，鋪成雲霄飛車讓你一鍵重溫。坐過一次，比讀十篇新聞還有感。",
                  body, [("股市雲霄飛車", ""), ("經典名場面", "ride/")],
                  [{"@context": "https://schema.org", "@type": "ItemList", "itemListElement": [
                      {"@type": "ListItem", "position": i + 1, "name": r["title"], "url": f'{site}ride/{r["slug"]}/'} for i, r in enumerate(RIDES)]}])
@@ -461,9 +469,9 @@ def render_vs_index(site, stocks):
     p = "../"
     cards = "".join(f'<a class="card" href="{x["slug"]}/"><b>{x["emoji"]} {_pair_name(x, stocks)}</b><small>{_e(x["tag"])}</small>'
                     f'<span>{_e(x["text"][0])}</span><span class="go">開始 PK →</span></a>' for x in PAIRS)
-    return _page(site, "vs/", p, "雙股 PK：0050 vs 0056、台積電 vs 鴻海，含息報酬比較 – 股市雲霄飛車",
-                 "0050 和 0056 誰比較好？台積電和鴻海誰漲得多？兩檔股票同時發車，含股利一起算，用雲霄飛車比報酬、比最大回檔。",
-                 "0050 0056 比較,股票比較,ETF比較,含息報酬,台積電鴻海,長榮陽明,存股比較",
+    return _page(site, "vs/", p, "雙股 PK：0050 vs 0056、0050 vs VOO、台積電 vs 輝達，含息報酬比較 – 股市雲霄飛車",
+                 "0050 和 0056 誰比較好？買 0050 還是 VOO？台積電和輝達誰漲得多？台股、美股任選兩檔同時發車，含股利一起算，用雲霄飛車比報酬、比最大回檔。",
+                 "0050 0056 比較,0050 VOO 比較,台積電 輝達,股票比較,ETF比較,含息報酬,台積電鴻海,長榮陽明,存股比較",
                  "雙股 PK", "兩檔同一天出發，把股利加回去再比，看誰跑得遠、誰跌得深。清單裡沒有的組合，回首頁填兩個代號就能比。",
                  f'<div class="grid">{cards}</div>' + _more(p), [("股市雲霄飛車", ""), ("雙股 PK", "vs/")],
                  [{"@context": "https://schema.org", "@type": "ItemList", "itemListElement": [
@@ -494,6 +502,32 @@ def render_daily(template, site):
                       about=about, prefix=prefix, attrs='data-code="2330" data-daily="1"')
 
 
+def render_us(site, stocks):
+    p = "../"
+    groups = "".join(f'<h2>{_e(g)}</h2><div class="grid">' + "".join(_card(c, stocks, p) for c in codes) + "</div>" for g, codes in us.GROUPS)
+    rides = "".join(f'<li><a href="{ride_url(p, r)}">{r["emoji"]} {_e(r["short"])}</a></li>' for r in us.RIDES)
+    pairs = "".join(f'<li><a href="{p}vs/{x["slug"]}/">{x["emoji"]} {_pair_name(x, stocks)}</a></li>' for x in us.PAIRS)
+    faq = [("清單裡沒有的美股可以坐嗎？", "可以。回首頁切到「美股」，直接輸入代號就能發車，例如 F、NOK。大部分在美國主要交易所掛牌的股票和 ETF 都查得到。"),
+           ("為什麼美股也是紅漲綠跌？", "因為這是給台灣人玩的，顏色跟著台灣習慣走。美國看盤軟體剛好相反，綠色是漲、紅色是跌，看外國網站時別搞混。"),
+           ("美股可以跟台股一起比嗎？", "可以。在「雙股 PK」填一檔台股、一檔美股就行，例如台積電對輝達、0050 對 VOO。含股利計算，各用自己的幣別，沒有換匯。"),
+           ("美股股價多久更新一次？", "每個美股交易日收盤後，台灣時間早上更新，可能有延遲。期間超過三年會改用週資料，軌道比較平順。")]
+    body = (f'<p class="cta"><a class="btn" href="{p}NVDA/">🎢 從輝達開始發車</a></p>{groups}'
+            f'<h2>台美對決、美股 PK</h2><ul class="links">{pairs}</ul><h2>美股名場面</h2><ul class="links">{rides}</ul>'
+            "<h2>常見問題</h2>" + "".join(f"<h3>{_e(q)}</h3><p>{_e(a)}</p>" for q, a in faq) + _more(p))
+    ld = [{"@context": "https://schema.org", "@type": "ItemList", "name": "美股路線", "itemListElement": [
+        {"@type": "ListItem", "position": i + 1, "name": seo_label(stocks, c), "url": f"{site}{c}/"} for i, c in enumerate(us.STOCKS)]}, _faq(faq)]
+    return _page(site, "us/", p, "美股雲霄飛車：輝達、特斯拉、蘋果、VOO 走勢一次坐 – 股市雲霄飛車",
+                 f"美股走勢也能變成像素雲霄飛車！輝達 NVDA、特斯拉 TSLA、蘋果 AAPL、台積電 ADR、VOO、QQQ 等 {len(us.STOCKS)} 檔熱門美股與 ETF，沒有漲跌停更刺激，還能跟台股 PK。免費免註冊。",
+                 "美股,美股走勢,輝達股價,特斯拉股價,蘋果股價,台積電ADR,VOO,QQQ,美股ETF,複委託,股市雲霄飛車",
+                 "美股雲霄飛車", "沒有漲跌停的軌道更陡、更刺激。挑一檔發車，或讓台股和美股同一天出發比一比。",
+                 body, [("股市雲霄飛車", ""), ("美股", "us/")], ld)
+
+
+def seo_label(stocks, c):
+    n = _name(c, stocks)
+    return n if n == c else f"{n} {c}"
+
+
 def render_theme(site, slug, stocks):
     t = THEME_BY_SLUG[slug]
     p = "../../"
@@ -520,10 +554,10 @@ def render_theme_index(site, stocks):
         f'<a class="card" href="{t["slug"]}/"><b>{t["emoji"]} {_e(t["name"])}</b>'
         f'<small>{_e("、".join(stocks[c]["name"] for c in t["codes"][:4] if c in stocks))}…</small>'
         f'<span>{_e(t["intro"])}</span><span class="go">看清單 →</span></a>' for t in THEMES)
-    return _page(site, "theme/", p, "台股主題路線：高股息 ETF、AI 概念股、半導體、航運、金融股 – 股市雲霄飛車",
-                 "高股息 ETF、市值型 ETF、AI 伺服器概念股、半導體、航運、金融、防禦型與傳產龍頭，依主題整理好的台股清單，每一檔都能坐成雲霄飛車比比看。",
+    return _page(site, "theme/", p, "股票主題路線：高股息 ETF、AI 概念股、航運、金融股、美股七巨頭 – 股市雲霄飛車",
+                 "高股息 ETF、市值型 ETF、AI 伺服器概念股、半導體、航運、金融、防禦型、傳產龍頭，加上美股七巨頭、美股 ETF 和台股 ADR，依主題整理好的股票清單，每一檔都能坐成雲霄飛車比比看。",
                  "台股主題,概念股,高股息ETF,AI概念股,半導體股,航運股,金融股,存股清單",
-                 "台股主題路線", "不知道要坐哪一檔？從主題挑起。同一個主題的股票各坐一趟，誰平穩、誰刺激一目了然。",
+                 "股票主題路線", "不知道要坐哪一檔？從主題挑起。同一個主題的股票各坐一趟，誰平穩、誰刺激一目了然。",
                  f'<div class="grid">{cards}</div>' + _more(p), [("股市雲霄飛車", ""), ("主題路線", "theme/")], [])
 
 
@@ -591,24 +625,24 @@ def render_about(site, stocks):
     p = "../"
     body = (
         _sec("這是什麼？", [
-            "股市雲霄飛車（StockCoaster）把台股的歷史股價直接鋪成一條像素風雲霄飛車軌道。上漲是喀喀喀慢慢爬坡，下跌是整車一起尖叫俯衝；"
-            "成交量變成軌道底下的台灣街景，量越大樓蓋得越高，爆量那天還會出現一棟台北 101。",
+            "股市雲霄飛車（StockCoaster）把台股和美股的歷史股價直接鋪成一條像素風雲霄飛車軌道。上漲是喀喀喀慢慢爬坡，下跌是整車一起尖叫俯衝；"
+            "成交量變成軌道底下的街景，量越大樓蓋得越高，爆量那天會出現當地地標，例如台北 101。",
             "我們想做的事很簡單：讓看盤不再只是一堆數字和 K 線，而是一趟坐過就記得的旅程。漲跌幅、最大回檔、創新高這些概念，坐一次比讀十篇文章還有感。"])
         + _sec("怎麼玩？", [
-            "<ol><li>選一檔股票或 ETF：熱門路線、自己輸入代號，或從<a href=\"" + p + "ride/\">經典名場面</a>挑一段歷史。</li>"
+            "<ol><li>選一檔股票或 ETF：台股、美股都有熱門路線，也可以自己輸入代號或名稱，或從<a href=\"" + p + "ride/\">經典名場面</a>挑一段歷史。</li>"
             "<li>選期間：近 3 個月到 10 年，或自訂起訖日期。</li>"
             "<li>按「發車！」。預設是自動觀賞，放著看就好；想挑戰可以切到遊戲模式，點畫面跳躍、撿金幣紅包、閃利空炸彈。</li>"
             "<li>想比較兩檔？在「雙股 PK」填第二個代號，兩檔會同一天出發，含股利一起算。</li>"
             "<li>坐車時點下方小地圖，可以跳到任一天。</li>"
             "<li>到終點後選擇「一飛衝天」或「直接掉下去」，然後看結算：期間報酬、最大回檔、創新高次數、尖叫次數。</li></ol>"])
         + _sec("畫面上的東西代表什麼", [
-            "<ul><li><b>紅色軌道</b>：上漲；<b>綠色軌道</b>：下跌（台股習慣紅漲綠跌）。</li>"
+            "<ul><li><b>紅色軌道</b>：上漲；<b>綠色軌道</b>：下跌（台灣習慣紅漲綠跌，美股也一樣，跟美國看盤軟體相反）。</li>"
             "<li><b>紫色軌道</b>：駛過「今天」之後的 AI 走勢推演，是模擬出來的可能走勢，不是真實股價。</li>"
-            "<li><b>軌道下的大樓</b>：當天成交量，期間內最大量那天會蓋出台北 101。</li>"
+            "<li><b>軌道下的大樓</b>：當天成交量，期間內最大量那天會蓋出地標：台北 101、阿里山神木、鵝鑾鼻燈塔、九份茶樓、帝國大廈或登月火箭，看你選哪張地圖。</li>"
             "<li><b>旗子</b>：創新高；<b>車廂變多</b>：有人追高上車；<b>車廂掉下去</b>：大跌時有人停損下車。</li>"
             "<li><b>除權息缺口</b>：單日變動超過漲跌幅限制，多半是除權息或減資，會特別標示，不算跌停。</li></ul>"])
         + _sec("資料從哪裡來", [
-            "股價與上市櫃股票清單的資料來源是 FinMind（原始資料：臺灣證券交易所、證券櫃檯買賣中心）。你選到哪一檔，瀏覽器才去查那一檔的收盤價，可能有延遲或錯誤。頁面上的歷年報酬表每個交易日傍晚重算一次。",
+            "股價與股票清單的資料來源是 FinMind（台股原始資料：臺灣證券交易所、證券櫃檯買賣中心）。你選到哪一檔，瀏覽器才去查那一檔的收盤價，可能有延遲或錯誤。頁面上的歷年報酬表每個交易日傍晚重算一次。",
             "股票分割（例如 0050 在 2025 年的分割）會自動還原，避免軌道出現假的斷崖。期間超過三年時改用週資料，軌道比較平順。"])
         + _sec("AI 走勢推演怎麼算", [
             "用近期報酬估計波動度（EWMA），跑 600 條蒙地卡羅模擬，取未來 30 個交易日的中位數與 80% 區間，"
@@ -620,10 +654,10 @@ def render_about(site, stocks):
         + f'<p>相關說明：<a href="{p}disclaimer/">免責聲明</a>・<a href="{p}privacy/">隱私權說明</a></p>' + _more(p))
     ld = [{"@context": "https://schema.org", "@type": "AboutPage", "name": "關於股市雲霄飛車", "url": f"{site}about/", "inLanguage": "zh-TW",
            "publisher": {"@type": "Organization", "name": "SecTools.tw", "url": "https://sectools.tw/"}}]
-    return _page(site, "about/", p, "關於股市雲霄飛車：把台股走勢變成像素雲霄飛車 – 股市雲霄飛車",
+    return _page(site, "about/", p, "關於股市雲霄飛車：把台股、美股走勢變成像素雲霄飛車 – 股市雲霄飛車",
                  "股市雲霄飛車是什麼、怎麼玩、畫面代表什麼、股價資料來源與 AI 走勢推演的計算方式。由 SecTools.tw 製作，免費免註冊。",
                  "股市雲霄飛車,StockCoaster,關於,使用說明,台股走勢,SecTools",
-                 "關於股市雲霄飛車", "把台股走勢變成一趟坐過就記得的雲霄飛車。這頁說明它怎麼玩、資料從哪來、AI 怎麼算。",
+                 "關於股市雲霄飛車", "把股價走勢變成一趟坐過就記得的雲霄飛車。這頁說明它怎麼玩、資料從哪來、AI 怎麼算。",
                  body, [("股市雲霄飛車", ""), ("關於", "about/")], ld)
 
 
@@ -638,7 +672,7 @@ def render_disclaimer(site, stocks):
             "駛過「今天」之後的紫色軌道，是用歷史波動做的統計模擬，不是預測，更不是保證。實際股價可能和推演結果完全不同。",
             "終點的「一飛衝天／直接掉下去」只是好玩的動畫，跟股價未來會漲會跌沒有任何關係。"])
         + _sec("資料可能有誤差", [
-            "股價資料來自第三方 FinMind（原始資料：臺灣證券交易所、證券櫃檯買賣中心），可能有延遲、缺漏或錯誤；股票分割、除權息等調整也可能不完全準確。"
+            "股價資料來自第三方 FinMind（台股原始資料：臺灣證券交易所、證券櫃檯買賣中心），可能有延遲、缺漏或錯誤；股票分割、除權息等調整也可能不完全準確。"
             "交易前請以證交所、櫃買中心或你的券商提供的資料為準。",
             "主題清單與個股簡介是人工整理，產業分類來自公開資料，可能與公司最新狀況不同。"])
         + _sec("過去績效不代表未來", [
@@ -669,7 +703,7 @@ def render_privacy(site, stocks):
             "<a href=\"https://www.cloudflare.com/privacypolicy/\" target=\"_blank\" rel=\"noopener\">Cloudflare 隱私權政策</a>。</li></ul>"])
         + _sec("存在你瀏覽器裡的東西", [
             "<p>為了記住你的進度，網站自己會用瀏覽器的 localStorage 存以下資料，<b>只存在你自己的裝置上</b>，不會上傳：</p>"
-            "<ul><li>解鎖的成就、坐過的次數、猜對的次數、坐過哪些股票</li><li>遊戲模式的最高分</li><li>每日神秘股的作答紀錄和連續天數</li><li>日間／夜間主題設定</li><li>查過的股價（下次開啟比較快，也少打擾資料源）</li></ul>"
+            "<ul><li>解鎖的成就、坐過的次數、猜對的次數、坐過哪些股票</li><li>遊戲模式的最高分</li><li>每日神秘股的作答紀錄和連續天數</li><li>日間／夜間主題、地圖設定</li><li>查過的股價（下次開啟比較快，也少打擾資料源）</li></ul>"
             "<p>想清除的話，清除瀏覽器的網站資料即可；用無痕模式時這些資料不會被保留。</p>"])
         + _sec("會連到哪些外部服務", [
             "<ul><li><b>FinMind</b>：你選好股票後，瀏覽器會直接向 FinMind 的公開 API 查詢股價，查詢內容只有股票代號和日期區間；跟一般連線一樣，對方會看到你的 IP 位址。</li>"
@@ -688,7 +722,7 @@ def render_privacy(site, stocks):
 def _more(p):
     return (f'<h2>繼續逛</h2><ul class="links">'
             f'<li><a href="{p}">🎢 首頁：自己選一檔發車</a></li><li><a href="{p}daily/">🕵️ 每日神秘股</a></li><li><a href="{p}ride/">🎬 經典名場面</a></li><li><a href="{p}vs/">⚔️ 雙股 PK</a></li>'
-            f'<li><a href="{p}theme/">🗂️ 主題路線</a></li><li><a href="{p}industry/">📂 產業分類</a></li>'
+            f'<li><a href="{p}us/">🇺🇸 美股路線</a></li><li><a href="{p}theme/">🗂️ 主題路線</a></li><li><a href="{p}industry/">📂 產業分類</a></li>'
             f'<li><a href="{p}learn/">📖 股市名詞小教室</a></li></ul>')
 
 
@@ -700,6 +734,7 @@ def extra_pages(template, site, stocks):
     for r in RIDES:
         out[f'ride/{r["slug"]}/'] = render_ride(template, site, r["slug"], stocks)
     out["vs/"] = render_vs_index(site, stocks)
+    out["us/"] = render_us(site, stocks)
     out["daily/"] = render_daily(template, site)
     for x in PAIRS:
         out[f'vs/{x["slug"]}/'] = render_vs(template, site, x["slug"], stocks)

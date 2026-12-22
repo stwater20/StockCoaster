@@ -17,6 +17,7 @@ import cards
 import content
 import prices
 import seo
+import us
 
 # 模組 import：from './x.js' → from './x.js?v=版本'
 IMPORT_RE = re.compile(r"(from\s+)(['\"])\./([\w-]+\.js)\2")
@@ -73,7 +74,7 @@ def main():
             with open(fp, "w", encoding="utf-8") as f:
                 f.write(js)
 
-    stocks = seo.load_stocks(refresh=True)
+    stocks = {**seo.load_stocks(refresh=True), **us.STOCKS}
     content.SNAPS = prices.load(stocks) if a.prices else {}
     seo.CARDS = cards.build(out, stocks, content.SNAPS)
     tpl = seo.read_template()
@@ -120,13 +121,19 @@ def main():
 const home = new URL(document.getElementById('home').href);
 const path = location.pathname.startsWith(home.pathname) ? location.pathname.slice(home.pathname.length) : '';
 const match = path.match(/^(?:\d[A-Z0-9]{3,5}\/)?(\d[A-Z0-9]{3,5})\/?$/i);
-if (match) {
+const abroad = path.match(/^([A-Za-z]{1,5}(?:[-.][A-Za-z])?)\/?$/); // 美股：/aapl/、/BRK.B/
+const ticker = abroad && abroad[1].toUpperCase().replace('.', '-');
+if (abroad && %s.includes(ticker)) {
+  home.pathname += ticker + '/';
   home.search = location.search;
-  home.searchParams.set('code', match[1].toUpperCase());
+  home.hash = location.hash;
+} else if (match || (abroad && abroad[1] === abroad[1].toUpperCase())) {
+  home.search = location.search;
+  home.searchParams.set('code', match ? match[1].toUpperCase() : ticker);
   home.hash = location.hash;
 }
 location.replace(home.href);
-</script></html>""" % html.escape(seo.app_root(site)))
+</script></html>""" % (html.escape(seo.app_root(site)), json.dumps(list(us.STOCKS))))
     with open(os.path.join(out, ".nojekyll"), "w") as f:
         f.write("")
     print(f"built {len(urls)} sitemap pages → {out}")

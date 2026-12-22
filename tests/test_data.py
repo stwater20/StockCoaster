@@ -1,5 +1,6 @@
 """離線測試股價處理與還原權息（需要 Node）：python3 -m unittest discover -s tests"""
 import contextlib
+import datetime
 import io
 import json
 from pathlib import Path
@@ -12,6 +13,7 @@ from unittest import mock
 import content
 import prices
 import seo
+import us
 
 
 def fake_series(seed):
@@ -23,7 +25,7 @@ def fake_series(seed):
         c *= 1 + rnd.uniform(-0.05, 0.05)
         c *= {80: 0.93, 150: 1.4, 220: 0.25}.get(i, 1)
         close.append(round(c, 2))
-    snap = {"base": "2025-01-02", "d": days, "c": close, "v": [1] * 300, "ev": []}
+    snap = {"code": "1111", "base": "2025-01-02", "d": days, "c": close, "v": [1] * 300, "ev": []}
     dates = [d for d, _ in prices.adjusted(snap)]
     snap["ev"] = [[dates[80], 0.93], [dates[150], 1.4]]
     return snap
@@ -52,6 +54,19 @@ class DataTest(unittest.TestCase):
         self.assertEqual(prices.event_days(rows), {"2026-01-06", "2026-01-07"})
         self.assertFalse(prices.is_split(rows, "2026-01-06"))
         self.assertTrue(prices.is_split(rows, "2026-01-07"))
+
+    def test_us(self):
+        """美股：直接用還原收盤價；沒有漲跌停，單日腰斬不能當成分割。"""
+        api = [{"date": f"2021-01-{d}", "stock_id": "GME", "Close": c, "Adj_Close": a, "Volume": 9000} for d, c, a in ((26, 40.0, 20.0), (27, 90.0, 45.0), (28, 45.0, 45.0))]
+        with mock.patch.object(prices, "finmind", lambda *q: api if q[0] == "USStockPrice" else self.fail(q)):
+            snap = prices.pack("GME", "GameStop", prices.daily("GME", "2021-01-01", "2021-02-01"), [])
+        self.assertEqual(prices.adjusted(snap), [["2021-01-26", 20.0], ["2021-01-27", 45.0], ["2021-01-28", 45.0]])
+        self.assertEqual([c for _, c in prices.price_only(snap)], [40.0, 90.0, 45.0])
+        tpe = lambda *a: datetime.datetime(*a, tzinfo=prices.TPE)  # noqa: E731
+        for now, want in ((tpe(2026, 12, 23, 6), tpe(2026, 12, 22, 7)), (tpe(2026, 12, 23, 8), tpe(2026, 12, 23, 7)), (tpe(2026, 12, 21, 20), tpe(2026, 12, 19, 7))):
+            self.assertEqual(prices.last_update(now, abroad=True), want.timestamp())
+        self.assertFalse([c for c in us.STOCKS if not us.CODE_RE.match(c)] + [c for c in seo.POPULAR if us.is_us(c)])
+        self.assertEqual({c for x in us.THEMES + us.PAIRS for c in x["codes"] if us.is_us(c)} - set(us.STOCKS), set())
 
     def test_build_cache_and_fallback(self):
         rows = [{"date": f"2026-01-{d:02d}", "close": 100.0 + d, "spread": 1.0, "Trading_Volume": 5000} for d in range(1, 21)]

@@ -32,6 +32,8 @@ export const ACHIEVEMENTS = [
   { id: 'liftoff', ico: '🚀', name: '一飛衝天', desc: '終點選擇直接飛出軌道' },
   { id: 'freefall', ico: '🕳️', name: '自由落體', desc: '終點選擇直接掉下去' },
   { id: 'duel', ico: '⚔️', name: '雙股對決', desc: '讓兩檔股票同一天出發' },
+  { id: 'detective', ico: '🕵️', name: '走勢偵探', desc: '猜中一次每日神秘股' },
+  { id: 'detective7', ico: '🔎', name: '名偵探', desc: '連續 7 天猜中每日神秘股' },
   { id: 'photo', ico: '📸', name: '打卡留念', desc: '做一張成績圖卡' },
   { id: 'timewarp', ico: '⏩', name: '時光跳躍', desc: '點小地圖跳到別的日子' },
   { id: 'moon', ico: '🚀', name: 'To the Moon', desc: '？？？（找找彩蛋）' },

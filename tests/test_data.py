@@ -43,6 +43,9 @@ class DataTest(unittest.TestCase):
             f.flush()
             subprocess.run(["node", Path(__file__).with_name("data.mjs"), seo.PUBLIC, f.name], check=True)
 
+    def test_daily(self):
+        subprocess.run(["node", Path(__file__).with_name("daily.mjs"), seo.PUBLIC], check=True)
+
     def test_event_detection(self):
         rows = [{"date": "2026-01-02", "close": 100.0, "spread": 1.0}, {"date": "2026-01-05", "close": 101.0, "spread": 1.0},
                 {"date": "2026-01-06", "close": 95.0, "spread": 0.0}, {"date": "2026-01-07", "close": 24.0, "spread": 0.0}]

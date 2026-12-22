@@ -1,5 +1,6 @@
 import { PRESETS, KNOWN, RANGES, loadStock, loadPair, loadRides, loadNames, resolveDates, spanDays } from './data.js';
 import { drawCard } from './card.js';
+import { puzzle, disguise, record, guess, marks, hint, NAME, TRIES } from './daily.js';
 import { drawBackground } from './bg.js';
 import { placeItems, collide, drawItems, popText, drawFloats, JUMP_V, JUMP_G } from './game.js';
 import { LINKS, draw101, drawTemple, drawStore, drawBoba, drawLanterns, drawGacha, drawParking, drawNoodle, drawGas, drawBillboard } from './taiwan.js';
@@ -12,7 +13,7 @@ import { drawText, textWidth, carSprite } from './pixel.js';
 const $ = (id) => document.getElementById(id);
 const sfx = new Sfx();
 const music = new Music(sfx);
-music.useTracks({ up: new URL('music/bgm-up.m4a', import.meta.url).href, down: new URL('music/bgm-down.m4a', import.meta.url).href }); // 個股頁在 /2330/ 底下，路徑要以 app.js 為準
+music.useTracks({ up: new URL('music/bgm-up.mp4', import.meta.url).href, down: new URL('music/bgm-down.mp4', import.meta.url).href }); // 個股頁在 /2330/ 底下，路徑要以 app.js 為準
 const PAX = ['🐻', '🐱', '🐸', '🧓', '🦖', '🐧'];
 
 // ---- 世界座標（像素）----
@@ -140,6 +141,9 @@ function pxLine(c, x0, y0, x1, y1) {
     if (e2 <= dx) { e += dx; y0 += sy; }
   }
 }
+
+const masked = () => !!track?.data.mystery && !track.data.revealed;
+const dayText = (i) => (masked() ? `第 ${i + 1} 天` : fmtDate(track.times[i]));
 
 // ---------- 鋪軌道 ----------
 function buildTrack(data) {
@@ -349,14 +353,14 @@ function renderWorld(tr) {
   let lastKey = '', lastLabelX = -999;
   for (let i = 0; i < T; i++) {
     const d = tpe(times[i]);
-    const key = weekly ? `${d.getUTCFullYear()}-${Math.floor(d.getUTCMonth() / 3)}` : `${d.getUTCFullYear()}-${d.getUTCMonth()}`;
+    const key = tr.data.mystery ? Math.floor(i / 20) : weekly ? `${d.getUTCFullYear()}-${Math.floor(d.getUTCMonth() / 3)}` : `${d.getUTCFullYear()}-${d.getUTCMonth()}`;
     if (key === lastKey) continue;
     lastKey = key;
     const x = X0 + i * dx;
     const col = i >= N ? '#b57bff' : th.label;
     g.fillStyle = col;
     g.fillRect(x, GROUND + 13, 1, 2);
-    const txt = `${String(d.getUTCFullYear()).slice(2)}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+    const txt = tr.data.mystery ? `D${i + 1}` : `${String(d.getUTCFullYear()).slice(2)}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
     if (x - lastLabelX > textWidth(txt) + 6) { drawText(g, txt, x + 2, GROUND + 15, col); lastLabelX = x; }
   }
 
@@ -559,7 +563,7 @@ function drawMinimap() {
     const hx = Math.round((mmHover / (T - 1)) * (Wm - 1));
     mctx.fillStyle = 'rgba(255,176,32,.55)';
     mctx.fillRect(hx, 0, 1, Hm);
-    const label = mmHover >= N ? 'AI' : (() => { const t = new Date(track.times[mmHover] * 1000 + 8 * 3600e3); return `${t.getUTCFullYear()}/${t.getUTCMonth() + 1}/${t.getUTCDate()}`; })();
+    const label = mmHover >= N ? 'AI' : masked() ? `D${mmHover + 1}` : (() => { const t = new Date(track.times[mmHover] * 1000 + 8 * 3600e3); return `${t.getUTCFullYear()}/${t.getUTCMonth() + 1}/${t.getUTCDate()}`; })();
     const tw = textWidth(label) + 3, lx = clamp(hx + 3, 0, Wm - tw);
     mctx.fillStyle = 'rgba(20,22,51,.85)';
     mctx.fillRect(lx, 0, tw, 7);
@@ -602,14 +606,7 @@ function buildMenu() {
       b.dataset.ride = `${r.code}|${r.start}|${r.end}`;
       b.textContent = `${r.emoji} ${r.short}`;
       b.title = `${r.code}　${r.start} → ${r.end}`;
-      b.onclick = () => {
-        setVs('');
-        ui.code = r.code; ui.range = 'custom'; ui.start = r.start; ui.end = r.end;
-        $('codeInput').value = PRESETS.some((p) => p.code === r.code) ? '' : r.code;
-        [...$('rangeSeg').children].forEach((x) => x.classList.toggle('on', x.dataset.v === 'custom'));
-        $('dateRow').classList.remove('hidden'); $('dateStart').value = r.start; $('dateEnd').value = r.end;
-        syncChips(); preview();
-      };
+      b.onclick = () => { pickPeriod(r); preview(); };
       box.appendChild(b);
     });
     syncChips();
@@ -681,6 +678,14 @@ function buildMenu() {
   seg('modeSeg', (v) => (ui.mode = v));
   $('btnGo').onclick = startRide;
 }
+function pickPeriod(r) {
+  setVs('');
+  ui.code = r.code; ui.range = 'custom'; ui.start = r.start; ui.end = r.end;
+  $('codeInput').value = PRESETS.some((p) => p.code === r.code) ? '' : r.code;
+  [...$('rangeSeg').children].forEach((x) => x.classList.toggle('on', x.dataset.v === 'custom'));
+  $('dateRow').classList.remove('hidden'); $('dateStart').value = r.start; $('dateEnd').value = r.end;
+  syncChips();
+}
 function drawLogo() {
   const c = $('logoSprite').getContext('2d');
   c.clearRect(0, 0, 14, 15);
@@ -707,6 +712,10 @@ function syncChips() {
   const onRide = [...$('rideChips').children].some((b) => b.dataset.ride === rk);
   [...$('presetChips').children].forEach((b) => b.classList.toggle('on', !onRide && b.dataset.code === ui.code));
   [...$('rideChips').children].forEach((b) => b.classList.toggle('on', b.dataset.ride === rk));
+  for (const id of ['presetChips', 'duelChips', 'rideChips']) { // 手機版是橫向捲動的一排：把選到的那顆捲進來
+    const box = $(id), on = box.querySelector('.on');
+    if (on && box.scrollWidth > box.clientWidth) box.scrollLeft = on.offsetLeft - box.offsetLeft - 24;
+  }
 }
 
 async function preview() {
@@ -793,6 +802,66 @@ async function startRide() {
   $('btnGo').disabled = false;
   if (tr) beginRide();
 }
+// ---------- 每日神秘股 ----------
+function renderDaily() {
+  const p = puzzle(), s = record(p);
+  $('dailyTitle').textContent = `每日神秘股 #${p.n}`;
+  $('dailySub').textContent = s.win ? `${marks(s)} 猜中了！連續 ${s.streak} 天，明天換新題`
+    : s.win === false ? `答案是${p.name}，明天再來`
+      : s.wrong.length ? `已猜錯 ${s.wrong.length} 次，還有 ${TRIES - s.wrong.length} 次機會` : '遮住名字的真實走勢，坐完猜是哪一檔';
+  $('dailyGo').textContent = s.win !== null ? '看答案' : s.wrong.length ? '繼續猜' : '開始猜';
+}
+async function startDaily() {
+  const p = puzzle();
+  if (record(p).win !== null) { pickPeriod(p); return startRide(); } // 今天玩過了：直接坐沒遮名字的版本
+  sfx.init();
+  $('loading').classList.remove('hidden');
+  $('loadingText').textContent = '正在把名字遮起來…';
+  previewToken++; // 選單上還沒載完的預覽作廢，免得蓋掉題目
+  try {
+    buildTrack(disguise(await loadStock(p.code, { range: 'custom', start: p.start, end: p.end }), p));
+    track.key = 'daily';
+    try { history.replaceState(history.state, '', new URL('daily/', APP_ROOT)); } catch { /* file:// 之類 */ }
+    beginRide();
+  } catch (e) { $('menuMsg').textContent = '😵 ' + e.message; }
+  $('loading').classList.add('hidden');
+}
+function openGuess(final) {
+  if (mode !== 'ride') return;
+  mode = 'guess';
+  sfx.silence();
+  $('gpBack').classList.toggle('hidden', final);
+  renderGuess();
+  $('guessPanel').classList.remove('hidden');
+  $('gpList').querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
+}
+function closeGuess() {
+  if (mode !== 'guess' || $('gpBack').classList.contains('hidden')) return;
+  $('guessPanel').classList.add('hidden');
+  mode = 'ride';
+}
+function renderGuess() {
+  const p = track.data.mystery, s = record(p);
+  $('gpHint').textContent = hint(p, s);
+  $('gpList').innerHTML = p.options.map((c) => `<button type="button" data-code="${c}" ${s.wrong.includes(c) ? 'disabled' : ''}>${s.wrong.includes(c) ? '❌ ' : ''}${NAME[c]} <small>${c}</small></button>`).join('');
+}
+$('dailyCard').onclick = startDaily;
+$('gpBack').onclick = closeGuess;
+$('gpList').onclick = (e) => {
+  const b = e.target.closest('button');
+  if (!b || mode !== 'guess') return;
+  const s = guess(track.data.mystery, b.dataset.code);
+  if (s.win === null) { sfx.blip?.(300, 140, 0.25, 'square', 0.06); return renderGuess(); }
+  track.data = { ...track.data, ...track.data.real, revealed: true };
+  $('guessPanel').classList.add('hidden');
+  $('hudName').textContent = track.data.displayName;
+  mode = 'ending';
+  startOutro(s.win ? 'fly' : 'fall');
+  say(s.win ? `🎉 猜中了！就是${track.data.zhName}` : `🫠 答案是${track.data.zhName}`, 2600, true);
+  if (s.win) { unlock('detective'); if (s.streak >= 7) unlock('detective7'); }
+  renderDaily();
+};
+
 function startMusic() { sfx.init(); music.start(); }
 
 function beginRide() {
@@ -803,12 +872,13 @@ function beginRide() {
     bubble: null,
     cars: Array(3).fill(ui.moon ? '🚀' : ui.pax),
     // 遊戲模式
-    game: ui.mode === 'game', items: ui.mode === 'game' ? placeItems(track) : [],
+    game: ui.mode === 'game' && !track.data.mystery, items: ui.mode === 'game' && !track.data.mystery ? placeItems(track) : [],
     score: 0, hearts: 3, combo: 0, maxCombo: 0, lastCoin: -9, coins: 0, hits: 0, jumpH: 0, jumpV: 0, jumps: 2, inv: 0,
   };
   mode = 'ride';
   clearInterval(endTimer);
   $('endChoice').classList.add('hidden');
+  $('guessPanel').classList.add('hidden');
   fallen.length = 0;
   startMusic();
   music.setMood('calm');
@@ -823,7 +893,12 @@ function beginRide() {
   if (store.addPax(ui.pax) >= PAX.length) unlock('allpax');
   $('scoreCard').classList.toggle('hidden', !ride.game);
   updateScoreHUD();
-  $('vsCard').classList.toggle('hidden', !track.rival);
+  $('vsCard').classList.toggle('hidden', !track.rival && !masked());
+  if (masked()) {
+    $('vsCard').innerHTML = '<button type="button" id="btnGuess">🕵️ 我猜出來了</button>';
+    $('btnGuess').onclick = () => openGuess(false);
+    return say('🕵️ 名字和日期都遮起來了，起點當作 100。看走勢猜猜是哪一檔！', 4500, true);
+  }
   if (track.rival) { ride.lead = 0; unlock('duel'); say(`⚔️ ${track.data.zhName} vs ${track.rival.name}，同一天出發！藍色虛線是對手的路線${ride.game ? '。點畫面跳躍，吃金幣、躲炸彈' : ''}`, 3600, true); }
   else if (ride.game) say('🎮 點畫面／空白鍵跳躍（可二段跳）：吃 🪙 金幣和 🧧 紅包，跳過 💣 利空炸彈！', 4500, true);
   else say(`🎢 ${track.data.displayName}，${fmtDate(track.times[0])} 出發！點下方小地圖可以跳到任一天`, 3200, true);
@@ -930,7 +1005,7 @@ function onNewDay(d) {
   const dd = Math.min(d, track.T - 1);
   const price = closes[dd];
   const chg = dd > 0 ? price / closes[dd - 1] - 1 : 0;
-  $('hudDate').textContent = (dd >= N ? '🔮 預測 ' : '') + fmtDate(track.times[dd]);
+  $('hudDate').textContent = (dd >= N ? '🔮 預測 ' : '') + dayText(dd);
   $('hudPrice').textContent = fmtP(price);
   $('hudPrice').className = cls(chg);
   $('hudChg').textContent = fmtPct(chg);
@@ -952,7 +1027,7 @@ function onNewDay(d) {
     if (!ride.inFuture) {
       ride.inFuture = true;
       unlock('future');
-      say('📈 駛過「今天」：接下來是 AI 推演的可能走勢（600 條模擬取中位數），沒有支架，僅供參考', 4200, true);
+      say(masked() ? '🔮 真實走勢到這裡，接下來是 AI 推演。想好是哪一檔了嗎？' : '📈 駛過「今天」：接下來是 AI 推演的可能走勢（600 條模擬取中位數），沒有支架，僅供參考', 4200, true);
       checkGuess(closes[N - 1] / closes[0] - 1);
     }
     return;
@@ -989,7 +1064,7 @@ function onNewDay(d) {
   const fwd = closes[ahead] / price - 1;
   const u = weekly ? '週' : '日';
   if (gap) say(chg < 0 ? `✂️ 除權息缺口 ${fmtPct(chg)}：股價往下跳，配到的股利會補回來` : `🔼 跳空缺口 ${fmtPct(chg)}（減資、分割後恢復交易之類）`, 3200, true);
-  else if (!weekly && Math.abs(chg) >= 0.095) { say(chg > 0 ? `🧨 ${fmtDate(track.times[dd])} 漲停！${fmtPct(chg)}` : `🕳️ 跌停！${fmtPct(chg)}，有人在尖叫`, 3000, true) }
+  else if (!weekly && Math.abs(chg) >= 0.095) { say(chg > 0 ? `🧨 ${dayText(dd)} 漲停！${fmtPct(chg)}` : `🕳️ 跌停！${fmtPct(chg)}，有人在尖叫`, 3000, true) }
   else if (chg <= (weekly ? -0.08 : -0.04)) { say(`📉 單${u}重挫 ${fmtPct(chg)}，自由落體！`) }
   else if (chg >= (weekly ? 0.08 : 0.04)) say(`📈 單${u}大漲 ${fmtPct(chg)}，衝啊！`);
   else if (fwd <= -0.08) say(`⚠️ 前方 ${ahead - dd} ${weekly ? '週' : '天'}累跌 ${fmtPct(fwd, 1)}，抓緊扶手！`);
@@ -1037,7 +1112,7 @@ function drawFallingCars(dt, camX) {
 
 function checkGuess(r) {
   ride.guessResult = null;
-  if (ui.guess === 'skip') return;
+  if (ui.guess === 'skip' || track.data.mystery) return;
   const right = (ui.guess === 'up') === (r > 0);
   ride.guessResult = right;
   if (right) { unlock('prophet'); if (store.addCorrect() >= 3) unlock('prophet3'); }
@@ -1108,6 +1183,7 @@ function step(dt) {
 // ---------- 終點：一飛衝天 or 掉下去 ----------
 let endTimer = 0;
 function arriveEnd() {
+  if (masked()) { ride.v = 0; ride.bubble = '?'; return openGuess(true); }
   mode = 'ending';
   ride.v = 0; ride.bubble = '?';
   sfx.silence();
@@ -1169,7 +1245,7 @@ function mmDay(e) {
 }
 function jumpToDay(d) {
   if (!ride || mode !== 'ride') return;
-  const { X0, dx, S, closes, N, times } = track;
+  const { X0, dx, S, closes, N } = track;
   const xi = clamp(Math.round(X0 + d * dx), 0, S.length - 1);
   ride.s = clamp(S[xi], track.sStart, track.sEnd - 1);
   ride.v = Math.max(ride.v, 14);
@@ -1179,7 +1255,7 @@ function jumpToDay(d) {
   fallen.length = 0;
   ride.jumped = true;
   unlock('timewarp');
-  say(d >= N ? '⏩ 跳到 AI 推演區：接下來是可能的未來走勢' : `⏩ 跳到 ${fmtDate(times[d])}`, 1600, true);
+  say(d >= N ? '⏩ 跳到 AI 推演區：接下來是可能的未來走勢' : `⏩ 跳到${masked() ? '' : ' '}${dayText(d)}`, 1600, true);
 }
 let mmDrag = false, mmLast = -1;
 mm.addEventListener('pointerdown', (e) => {
@@ -1269,11 +1345,16 @@ function showSummary({ gameOver, ret, bonus, best, isBest }) {
       <div><span>💣 被炸</span><b>${ride.hits}</b></div>
       ${gameOver ? '' : `<div><span>💰 持股＋存活獎金</span><b>+${bonus.toLocaleString()}</b></div>`}
     </div>` : '';
-  const guessLine = ui.guess === 'skip' ? '這趟沒有猜，純坐。' : g ? `✅ 你猜「${ui.guess === 'up' ? '漲上去' : '跌下來'}」—— 猜對了！累積猜對 ${store.state.correct} 次` : `❌ 你猜「${ui.guess === 'up' ? '漲上去' : '跌下來'}」—— 市場不同意，下次再來。`;
+  const my = data.mystery, rec = my && record(my);
+  const guessLine = my ? `<div class="gamebox">
+      <div><span>🕵️ 第 ${my.n} 題</span><b>${marks(rec)}</b></div>
+      <div><span>🔥 連續猜中</span><b>${rec.streak} 天</b><small>最佳 ${rec.best}</small></div>
+      <div><span>🎯 猜中率</span><b>${Math.round((rec.wins / rec.played) * 100)}%</b><small>${rec.wins}/${rec.played}</small></div>
+    </div><div class="muted">每天午夜 12 點換新題，全站同一題。</div>` : ui.guess === 'skip' ? '這趟沒有猜，純坐。' : g ? `✅ 你猜「${ui.guess === 'up' ? '漲上去' : '跌下來'}」—— 猜對了！累積猜對 ${store.state.correct} 次` : `❌ 你猜「${ui.guess === 'up' ? '漲上去' : '跌下來'}」—— 市場不同意，下次再來。`;
   $('summary').innerHTML = `
-    <h2>${gameOver ? '出軌了！💥 Game Over' : rv ? '⚔️ ' + headline : ret >= 0 ? '抵達終點！這趟有賺 🎉' : '抵達終點……這趟被套 🫠'}</h2>
+    <h2>${gameOver ? '出軌了！💥 Game Over' : my ? (rec.win ? `🎉 猜中了，就是${data.zhName}！` : `🫠 答案是${data.zhName}`) : rv ? '⚔️ ' + headline : ret >= 0 ? '抵達終點！這趟有賺 🎉' : '抵達終點……這趟被套 🫠'}</h2>
     <div class="muted">${data.displayName} · ${fmtDate(track.times[0])} → ${fmtDate(track.times[N - 1])}${data.simulated ? ' · 模擬資料' : ''}${ride.outro ? (ride.outro.kind === 'fly' ? ' · 🚀 最後一飛衝天' : ' · 🕳️ 最後直接掉下去') : ''}</div>
-    ${gameBox}
+    ${gameBox}${my ? guessLine : ''}
     ${rv ? `<div class="vsbox">${[[data.zhName, data.code, st, vsWin > 0], [rv.name, rv.code, rv, vsWin < 0]].map(([n, c, x, w]) => `<div class="${w ? 'win' : ''}"><span>${w ? '🏆 ' : ''}${n} <small>${c}</small></span><b class="${cls(x.ret)}">${fmtPct(x.ret, 1)}</b><small>最大回檔 ${fmtPct(x.mdd, 1)}</small></div>`).join('')}</div>
     <div class="muted">兩檔都把股利加回去算（還原權息），未扣手續費和稅。過去表現不代表未來。</div>` : ''}
     ${sparkline()}
@@ -1288,20 +1369,21 @@ function showSummary({ gameOver, ret, bonus, best, isBest }) {
       <div class="stat"><span>G 力範圍</span><b>${ride.minG.toFixed(1)} ~ ${ride.maxG.toFixed(1)}</b></div>
       <div class="stat"><span>搭乘時間</span><b>${ride.t.toFixed(0)} 秒</b></div>
     </div>
-    <div>${guessLine}</div>
+    ${my ? '' : `<div>${guessLine}</div>
     <div class="verdict"><b>AI 走勢推演・${pred.stance}</b>：${pred.horizon} 個${unit}後中位數 <b class="${cls(pred.median - pred.last)}">${fmtP(pred.median)}（${fmtPct(pred.median / pred.last - 1, 1)}）</b>，
-      上漲機率 ${(pred.pUp * 100).toFixed(0)}%，80% 區間 ${fmtP(pred.p10)} ~ ${fmtP(pred.p90)}。<br>${pred.read}</div>
+      上漲機率 ${(pred.pUp * 100).toFixed(0)}%，80% 區間 ${fmtP(pred.p10)} ~ ${fmtP(pred.p90)}。<br>${pred.read}</div>`}
     ${ride.newAch.length ? `<div class="muted" style="margin-top:10px">這趟解鎖的成就</div><div class="newach">${ride.newAch.map((a) => `<div><span class="gicon sm">${a.ico}</span>${a.name}</div>`).join('')}</div>` : ''}
-    <div class="btnrow"><button class="primary" id="againBtn">再坐一次</button><button id="shareBtn"><svg><use href="#i-share"/></svg> 分享這趟</button><button id="cardBtn">📸 成績圖卡</button><button id="otherBtn">換一檔</button></div>
+    <div class="btnrow">${my ? '<button class="primary" id="shareBtn"><svg><use href="#i-share"/></svg> 分享戰績（不爆雷）</button><button id="againBtn">看有名字的版本</button>' : '<button class="primary" id="againBtn">再坐一次</button><button id="shareBtn"><svg><use href="#i-share"/></svg> 分享這趟</button>'}<button id="cardBtn" class="${my ? 'hidden' : ''}">📸 成績圖卡</button><button id="otherBtn">換一檔</button></div>
     <div id="cardBox" class="cardbox hidden"></div>
     <a class="promo" href="https://sectools.tw/tools?utm_source=stockcoaster&amp;utm_medium=referral&amp;utm_campaign=summary" target="_blank" rel="noopener"><span class="gicon sm">🧰</span><span>還沒玩夠？<b>SecTools.tw</b> 有火車駕駛、飛行模擬、資安扭蛋機，免費隨點即玩</span><svg><use href="#i-arrow"/></svg></a>
     <div class="disclaimer">股價資料來源：FinMind（原始資料：臺灣證券交易所、證券櫃檯買賣中心），可能有延遲，已自動還原分割。AI 預測是統計玩具，純屬娛樂，不構成任何投資建議。<a href="${new URL('disclaimer/', APP_ROOT).href}">免責聲明</a>・<a href="${new URL('about/', APP_ROOT).href}">關於本站</a></div>`;
   setTimeout(() => { $('summary').classList.remove('hidden'); document.body.classList.add('summary-open'); $('toasts').innerHTML = ''; $('oracleMini').classList.add('collapsed'); }, 1000);
-  $('againBtn').onclick = () => { $('summary').classList.add('hidden'); document.body.classList.remove('summary-open'); beginRide(); };
+  $('againBtn').onclick = my ? () => { goHome(); startDaily(); } : () => { $('summary').classList.add('hidden'); document.body.classList.remove('summary-open'); beginRide(); };
   $('otherBtn').onclick = goHome;
   $('shareBtn').onclick = async () => {
-    const url = shareURL();
-    const text = ride.game
+    const url = my ? new URL('daily/', APP_ROOT).href : shareURL();
+    const text = my ? `🕵️ 每日神秘股 #${my.n}　${rec.win ? rec.wrong.length + 1 : 'X'}/${TRIES}\n${marks(rec)}${rec.streak > 1 ? `\n🔥 連續猜中 ${rec.streak} 天` : ''}\n看走勢猜股票，你猜得到嗎？`
+      : ride.game
       ? `我在 ${data.displayName} 的股價雲霄飛車拿到 ${ride.score.toLocaleString()} 分（${ride.coins} 枚金幣、最高 ${ride.maxCombo} 連擊）🎮 你能超過嗎？`
       : rv ? `⚔️ ${data.zhName} ${fmtPct(ret, 1)} vs ${rv.name} ${fmtPct(rv.ret, 1)}（含股利，${fmtDate(track.times[0])} 起）${headline}！你猜對了嗎？`
       : `我剛坐完 ${data.displayName} 的股價雲霄飛車：期間 ${fmtPct(ret, 1)}、最大回檔 ${fmtPct(st.mdd, 1)}、尖叫 ${ride.screams} 次 🎢`;
@@ -1358,6 +1440,7 @@ function sparkline() {
 function goHome() {
   clearInterval(endTimer);
   $('endChoice').classList.add('hidden');
+  $('guessPanel').classList.add('hidden');
   document.body.classList.remove('summary-open');
   mode = 'menu';
   ride = null;
@@ -1367,6 +1450,7 @@ function goHome() {
   $('hud').classList.add('hidden');
   $('btnHome').classList.add('hidden');
   $('menu').classList.remove('hidden');
+  if (track?.data.mystery) preview(); // 選單背景換回原本選的那檔
 }
 $('btnHome').onclick = goHome;
 
@@ -1408,6 +1492,7 @@ addEventListener('keydown', (e) => {
     if (mode === 'ride' && ride?.game) { e.preventDefault(); jump(); return; }
     if (e.code === 'Space') { e.preventDefault(); togglePause(); }
   }
+  if (e.code === 'Escape' && mode === 'guess') return closeGuess();
   if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
   if (mode === 'ride' && '1234'.includes(e.key)) document.querySelector(`[data-spd="${[0.5, 1, 2, 4][+e.key - 1]}"]`)?.click();
   keyBuf = (keyBuf + e.key).slice(-80);
@@ -1530,6 +1615,8 @@ if (new URLSearchParams(location.search).has('og')) {
 }
 
 buildMenu();
+renderDaily();
+document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'menu') renderDaily(); }); // 分頁放到隔天再打開也會換題
 drawLogo();
 renderAch();
 applyTheme(theme);

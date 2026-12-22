@@ -130,8 +130,9 @@ export class Music {
   useTracks(urls) {
     this.tracks = {};
     for (const [k, u] of Object.entries(urls)) {
-      const a = new Audio(u);
-      a.loop = true; a.preload = 'auto'; a.volume = 0;
+      const a = new Audio();
+      a.loop = true; a.preload = 'none'; a.volume = 0; // 一首 1.4 MB：發車（真的要播）才下載
+      a.src = u;
       let retried = false;
       a.addEventListener('error', () => { if (!retried) { retried = true; setTimeout(() => { a.src = u; a.load(); }, 1500); } else delete this.tracks[k]; });
       this.tracks[k] = a;

@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import time
 
+import cards
 import content
 import prices
 import seo
@@ -74,6 +75,7 @@ def main():
 
     stocks = seo.load_stocks(refresh=True)
     content.SNAPS = prices.load(stocks) if a.prices else {}
+    seo.CARDS = cards.build(out, stocks, content.SNAPS)
     tpl = seo.read_template()
     tpl = tpl.replace('href="style.css"', f'href="style.css?v={ver}"').replace('src="app.js"', f'src="app.js?v={ver}"')
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:

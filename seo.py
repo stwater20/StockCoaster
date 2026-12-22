@@ -79,6 +79,14 @@ def app_root(site):
     return urllib.parse.urlsplit(site).path.rstrip("/") + "/"
 
 
+CARDS = set()  # build.py 畫好的分享縮圖；沒有專屬縮圖的頁面用共用的 og.png
+
+
+def og_image(site, url):
+    key = url[len(site):].strip("/").replace("/", "-")
+    return f"{site}og/{key}.png?v={datetime.date.today():%Y%m%d}" if key in CARDS else f"{site}og.png"
+
+
 def head_html(site, code=None, info=None):
     if code:
         name = info["name"]
@@ -95,7 +103,7 @@ def head_html(site, code=None, info=None):
                 "上市櫃股票與 ETF 都能坐，可自訂期間，附 AI 走勢推演與遊戲模式，免費免註冊。")
         url = site
         kw = "台股,股價走勢,台積電股價,0050,ETF,存股,K線,股市遊戲,雲霄飛車,AI 股價預測"
-    img = f"{site}og.png"
+    img = og_image(site, url)
     app = {
         "@context": "https://schema.org", "@type": "WebApplication", "name": "股市雲霄飛車 StockCoaster",
         "url": url, "description": desc, "applicationCategory": "GameApplication", "operatingSystem": "Any",
@@ -123,7 +131,7 @@ def _faq_ld(pairs):
 
 def meta_head(site, title, desc, url, kw, ld):
     today = datetime.date.today().isoformat()
-    img = f"{site}og.png"
+    img = og_image(site, url)
     return f"""<title>{_e(title)}</title>
   <meta name="description" content="{_e(desc)}" />
   <meta name="keywords" content="{_e(kw)}" />

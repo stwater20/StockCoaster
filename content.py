@@ -347,7 +347,7 @@ def nav_html(prefix):
             f'<h3>經典名場面：一鍵重溫</h3><ul class="stock-links">{rides}</ul>'
             f'<h3>主題路線</h3><ul class="stock-links">{themes}</ul>'
             f'<p><a href="{prefix}industry/">📂 依產業找股票</a>・<a href="{prefix}learn/">📖 股市名詞小教室</a>・'
-            f'<a href="{prefix}ride/">🎢 所有經典名場面</a>・<a href="{prefix}vs/">⚔️ 所有雙股 PK</a></p>'
+            f'<a href="{prefix}daily/">🕵️ 每日神秘股</a>・<a href="{prefix}ride/">🎢 所有經典名場面</a>・<a href="{prefix}vs/">⚔️ 所有雙股 PK</a></p>'
             f'<p class="legal"><a href="{prefix}about/">關於本站</a>・<a href="{prefix}disclaimer/">免責聲明</a>・<a href="{prefix}privacy/">隱私權說明</a></p>')
 
 
@@ -371,7 +371,7 @@ PAGE = """<!doctype html>
 </head>
 <body>
   <header class="top"><a class="brand" href="{p}"><img src="{p}favicon.svg" alt="" width="28" height="28"> 股市雲霄飛車</a>
-    <nav><a href="{p}ride/">名場面</a><a href="{p}vs/">PK</a><a href="{p}theme/">主題</a><a href="{p}learn/">小教室</a><a href="{p}about/">關於</a></nav></header>
+    <nav><a href="{p}daily/">每日一題</a><a href="{p}ride/">名場面</a><a href="{p}vs/">PK</a><a href="{p}theme/">主題</a><a href="{p}learn/">小教室</a><a href="{p}about/">關於</a></nav></header>
   <main>
     <nav class="crumbs">{crumbs}</nav>
     <h1>{h1}</h1>
@@ -471,6 +471,29 @@ def render_vs_index(site, stocks):
 
 
 # ---------- 主題 ----------
+DAILY_FAQ = [
+    ("每日神秘股怎麼玩？", "每天一段真實的台股一年走勢，名字、日期和價位都遮起來，起點當作 100。坐完雲霄飛車後從五個選項裡猜是哪一檔，總共三次機會，猜錯會給產業和年份提示。"),
+    ("什麼時候換題？", "台北時間每天午夜 12 點換題，全站所有人都是同一題，可以跟朋友比誰猜得快。"),
+    ("分享戰績會爆雷嗎？", "不會。分享內容只有題號、用了幾次機會和連續猜中天數，不會出現答案。"),
+    ("戰績存在哪裡？", "只存在你這台裝置的瀏覽器裡，不用註冊。清除瀏覽器資料或換裝置，連續天數就會重新算。"),
+]
+
+
+def render_daily(template, site):
+    prefix, url = app_root(site), f"{site}daily/"
+    title = "每日神秘股：看走勢猜股票，每天一題 – 股市雲霄飛車"
+    desc = "遮住名字的真實台股走勢，坐一趟雲霄飛車，猜猜是哪一檔！每天一題、三次機會，全站同一題，免費免註冊，還能分享不爆雷的戰績。"
+    ld = [{"@context": "https://schema.org", "@type": "WebPage", "name": title, "url": url, "description": desc, "inLanguage": "zh-TW"},
+          _faq(DAILY_FAQ), _breadcrumb(site, [("股市雲霄飛車", site), ("每日神秘股", url)])]
+    head = meta_head(site, title, desc, url, "猜股票,看圖猜股票,股市遊戲,每日一題,K線猜謎,台股,股市雲霄飛車", ld)
+    about = ("<h2>每日神秘股：你認得出這段走勢嗎？</h2>" + "".join(f"<h3>{_e(q)}</h3><p>{_e(a)}</p>" for q, a in DAILY_FAQ)
+             + "<h3>猜題小技巧</h3><ul><li>先看波動：動不動就大漲大跌的，比較可能是航運或中小型半導體；慢慢爬的多半是金融、電信或 ETF。</li>"
+               "<li>看有沒有整批衝高再腰斬的形狀，那常常跟某一年的產業行情有關。</li>"
+               "<li>不確定就先猜一次，第一個提示會告訴你產業。</li></ul>" + nav_html(prefix))
+    return render_app(template, head=head, h1="每日神秘股：這是哪一檔？", sub="真實的台股走勢，名字遮起來。坐完猜猜看，每天一題，三次機會。",
+                      about=about, prefix=prefix, attrs='data-code="2330" data-daily="1"')
+
+
 def render_theme(site, slug, stocks):
     t = THEME_BY_SLUG[slug]
     p = "../../"
@@ -646,7 +669,7 @@ def render_privacy(site, stocks):
             "<a href=\"https://www.cloudflare.com/privacypolicy/\" target=\"_blank\" rel=\"noopener\">Cloudflare 隱私權政策</a>。</li></ul>"])
         + _sec("存在你瀏覽器裡的東西", [
             "<p>為了記住你的進度，網站自己會用瀏覽器的 localStorage 存以下資料，<b>只存在你自己的裝置上</b>，不會上傳：</p>"
-            "<ul><li>解鎖的成就、坐過的次數、猜對的次數、坐過哪些股票</li><li>遊戲模式的最高分</li><li>日間／夜間主題設定</li><li>查過的股價（下次開啟比較快，也少打擾資料源）</li></ul>"
+            "<ul><li>解鎖的成就、坐過的次數、猜對的次數、坐過哪些股票</li><li>遊戲模式的最高分</li><li>每日神秘股的作答紀錄和連續天數</li><li>日間／夜間主題設定</li><li>查過的股價（下次開啟比較快，也少打擾資料源）</li></ul>"
             "<p>想清除的話，清除瀏覽器的網站資料即可；用無痕模式時這些資料不會被保留。</p>"])
         + _sec("會連到哪些外部服務", [
             "<ul><li><b>FinMind</b>：你選好股票後，瀏覽器會直接向 FinMind 的公開 API 查詢股價，查詢內容只有股票代號和日期區間；跟一般連線一樣，對方會看到你的 IP 位址。</li>"
@@ -664,7 +687,7 @@ def render_privacy(site, stocks):
 
 def _more(p):
     return (f'<h2>繼續逛</h2><ul class="links">'
-            f'<li><a href="{p}">🎢 首頁：自己選一檔發車</a></li><li><a href="{p}ride/">🎬 經典名場面</a></li><li><a href="{p}vs/">⚔️ 雙股 PK</a></li>'
+            f'<li><a href="{p}">🎢 首頁：自己選一檔發車</a></li><li><a href="{p}daily/">🕵️ 每日神秘股</a></li><li><a href="{p}ride/">🎬 經典名場面</a></li><li><a href="{p}vs/">⚔️ 雙股 PK</a></li>'
             f'<li><a href="{p}theme/">🗂️ 主題路線</a></li><li><a href="{p}industry/">📂 產業分類</a></li>'
             f'<li><a href="{p}learn/">📖 股市名詞小教室</a></li></ul>')
 
@@ -677,6 +700,7 @@ def extra_pages(template, site, stocks):
     for r in RIDES:
         out[f'ride/{r["slug"]}/'] = render_ride(template, site, r["slug"], stocks)
     out["vs/"] = render_vs_index(site, stocks)
+    out["daily/"] = render_daily(template, site)
     for x in PAIRS:
         out[f'vs/{x["slug"]}/'] = render_vs(template, site, x["slug"], stocks)
     for t in THEMES:

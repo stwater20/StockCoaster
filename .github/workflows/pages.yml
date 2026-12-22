@@ -29,6 +29,11 @@ jobs:
           path: .cache
           key: prices-${{ github.run_id }}
           restore-keys: prices-
+      - name: Install Pillow and Chinese font for share images
+        continue-on-error: true # 裝不起來就用共用縮圖，不影響部署
+        run: |
+          pip install -q pillow
+          sudo apt-get install -y -qq fonts-noto-cjk > /dev/null
       - name: Build static site
         env:
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }} # 選填：有設定的話，每小時可查的次數比較多

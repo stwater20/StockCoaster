@@ -398,3 +398,29 @@ body.summary-open .endchoice { display: none; }
   .oracle:not(.collapsed) { max-height: calc(100dvh - var(--stock-bottom, 176px) - 8px - 116px); white-space: normal; }
   #toasts { top: auto; }
 }
+
+/* ===== 每日神秘股 ===== */
+.daily { display: flex; align-items: center; gap: 12px; width: 100%; margin: 12px 0 4px; padding: 10px 14px 10px 10px; border-radius: 18px; text-align: left; color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 20%, transparent), color-mix(in srgb, var(--ai) 18%, transparent)); }
+.daily:hover { filter: brightness(1.06); }
+.daily .d-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.daily b { font-size: 15px; }
+.daily small { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.daily .d-go { flex: none; padding: 6px 12px; border-radius: 999px; background: var(--accent); color: var(--accent-text); font-size: 13px; font-weight: 700; }
+.gp-list { display: flex; flex-direction: column; gap: 8px; }
+.gp-list button, .gp-back { width: 100%; padding: 11px 14px; border-radius: 14px; border: 1px solid var(--glass-border); background: var(--tint); color: var(--text); font-size: 15px; font-weight: 600; }
+.gp-list button:hover:not(:disabled), .gp-back:hover { background: var(--tint-hover); }
+.gp-list button:disabled { opacity: .5; text-decoration: line-through; }
+.gp-list small { color: var(--muted); font-weight: 500; }
+.gp-back { margin-top: 10px; background: transparent; font-weight: 500; font-size: 14px; }
+#guessPanel { max-height: calc(100dvh - 24px); overflow-y: auto; box-sizing: border-box; z-index: 5; }
+.hud-vs button { width: 100%; padding: 7px 10px; border-radius: 12px; border: 0; background: var(--accent); color: var(--accent-text); font-size: 13px; font-weight: 700; pointer-events: auto; }
+body.summary-open #guessPanel { display: none; }
+
+/* 手機：選股清單改成橫向捲動的一排，不用滑很久才看到後面的設定 */
+@media (max-width: 720px) {
+  #presetChips, #duelChips, #rideChips { flex-wrap: nowrap; overflow-x: auto; margin: 0 -18px; padding: 2px 18px; scrollbar-width: none; overscroll-behavior-x: contain;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 28px), transparent); }
+  #presetChips::-webkit-scrollbar, #duelChips::-webkit-scrollbar, #rideChips::-webkit-scrollbar { display: none; }
+  #presetChips .chip, #duelChips .chip, #rideChips .chip { flex: none; }
+}

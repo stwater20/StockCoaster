@@ -2,7 +2,7 @@
 import { drawText, textWidth } from './pixel.js';
 import { LINKS } from './taiwan.js';
 
-const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+export const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const lerp = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
 const rgb = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
 
@@ -30,7 +30,7 @@ export const PALETTES = {
   },
 };
 
-function disc(ctx, cx, cy, r) {
+export function disc(ctx, cx, cy, r) {
   for (let y = -r; y <= r; y++) { const w = Math.round(Math.sqrt(r * r - y * y)); ctx.fillRect(cx - w, cy + y, w * 2 + 1, 1); }
 }
 // 抖動網點光暈
@@ -54,7 +54,7 @@ function cloud(ctx, x, y, w, base, hi) {
   ctx.fillRect(x + Math.round(w * 0.1) + 1, y + Math.round(h * 0.3), Math.round(w * 0.45) - 2, 1);
 }
 
-function taipei101(ctx, x, base, P, time) {
+export function taipei101(ctx, x, base, P, time) {
   // 基座
   ctx.fillStyle = P.t101;
   ctx.fillRect(x - 7, base - 18, 15, 18);
@@ -78,7 +78,7 @@ function taipei101(ctx, x, base, P, time) {
   ctx.fillRect(x, y - 17, 1, 1);
 }
 
-function ferris(ctx, x, base, P, time, dark) {
+export function ferris(ctx, x, base, P, time, dark) {
   const R = 26, cy = base - R - 10;
   ctx.fillStyle = P.wheel;
   // 支架
@@ -122,8 +122,59 @@ function blimp(ctx, x, y, P, text, time) {
   ctx.restore();
 }
 
+// ---------- 各地圖共用的遠景 ----------
+export function mountains(ctx, { W, camX, horizon, P }, { h: base = 64, col = P.mtnA, par = 0.08, snow = false }) {
+  for (let sx = 0; sx < W; sx++) {
+    const wx = sx + camX * par;
+    const h = base + 22 * Math.sin(wx * 0.009) + 12 * Math.sin(wx * 0.023 + 1) + 5 * Math.sin(wx * 0.07);
+    const y = Math.round(horizon - h);
+    ctx.fillStyle = col;
+    ctx.fillRect(sx, y, 1, Math.max(0, Math.round(h)));
+    if (snow && h > 78) { ctx.fillStyle = P.snow; ctx.fillRect(sx, y, 1, Math.round((h - 78) * 0.5) + 1); }
+  }
+}
+export function hills(ctx, { W, camX, horizon, P }, { h: base = 40, col = P.mtnB, par = 0.18 }) {
+  ctx.fillStyle = col;
+  for (let sx = 0; sx < W; sx++) {
+    const wx = sx + camX * par;
+    const h = base + 12 * Math.sin(wx * 0.015 + 2) + 6 * Math.sin(wx * 0.045);
+    ctx.fillRect(sx, Math.round(horizon - h), 1, Math.round(h));
+  }
+}
+// 遠方城市
+export function skyline(ctx, { W, camX, horizon, time, P, dark }, { par = 0.35, bw = 9, min = 10, amp = 30, cols = [P.city, P.city2], win = P.cityWin }) {
+  const first = Math.floor((camX * par) / bw) - 2;
+  for (let k = first; k < first + W / bw + 4; k++) {
+    const r = hash(k);
+    const h = Math.round(min + r * amp + (hash(k + 0.5) > 0.85 ? 14 : 0));
+    const x = Math.round(k * bw - camX * par);
+    ctx.fillStyle = r > 0.5 ? cols[0] : cols[1];
+    ctx.fillRect(x, horizon - h, bw - 1, h);
+    for (let wy = horizon - h + 3; wy < horizon - 2; wy += 3) {
+      for (let wx = x + 1; wx < x + bw - 2; wx += 2) {
+        if (hash(k * 31 + (horizon - wy) * 7 + (wx - x)) <= (dark ? 0.62 : 0.7)) continue;
+        const blink = dark && hash(k + wy) > 0.97 && Math.sin(time * 3 + k) > 0;
+        ctx.fillStyle = blink ? P.neon[Math.abs(k) % P.neon.length] : win;
+        ctx.fillRect(wx, wy, 1, 1);
+      }
+    }
+    if (dark && hash(k * 3) > 0.9) { // 屋頂霓虹招牌
+      ctx.fillStyle = Math.sin(time * 2.5 + k) > -0.3 ? P.neon[Math.abs(k) % P.neon.length] : cols[1];
+      ctx.fillRect(x + 1, horizon - h - 3, bw - 3, 2);
+    }
+  }
+}
+// 每隔一段出現一次地標
+export function landmarks(ctx, { W, camX }, gap, par, draw) {
+  const first = Math.floor((camX * par - 200) / gap);
+  for (let k = first; k < first + W / gap + 3; k++) {
+    const x = Math.round(k * gap + 220 - camX * par);
+    if (x > -90 && x < W + 90) draw(x, k);
+  }
+}
+
 export function drawBackground(ctx, o) {
-  const { W, offY, GROUND, camX, time, dt, theme, top, bot, ticker } = o;
+  const { W, offY, GROUND, camX, time, dt, theme, top, bot, ticker, scene } = o;
   const P = PALETTES[theme];
   const dark = theme === 'dark';
   const horizon = offY + GROUND;
@@ -141,7 +192,7 @@ export function drawBackground(ctx, o) {
   }
   const skyH = offY + 110;
 
-  if (dark) {
+  if (dark || scene.space) {
     // 星星
     for (const s of STARS) {
       const x = Math.floor(((s.x * W * 1.5 - camX * 0.02) % W + W) % W), y = Math.floor(s.y * skyH);
@@ -150,6 +201,8 @@ export function drawBackground(ctx, o) {
       ctx.fillRect(x, y, 1, 1);
       if (s.big && tw > 0.5) { ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 1, 3); }
     }
+  }
+  if (scene.space) { /* 月球上沒有極光、太陽和鳥 */ } else if (dark) {
     // 極光：三條緩慢扭動的光帶
     const cols = [[80, 255, 170], [150, 110, 255], [70, 210, 255]];
     for (let k = 0; k < 3; k++) {
@@ -205,67 +258,19 @@ export function drawBackground(ctx, o) {
   }
 
   // 遠雲（後層）
-  for (const c of CLOUDS.filter((c) => c.layer === 0)) {
+  if (!scene.space) for (const c of CLOUDS.filter((c) => c.layer === 0)) {
     const span = W + 200;
     const x = Math.round(((c.x - camX * 0.06 + time * c.sp) % span + span) % span - 100);
     cloud(ctx, x, Math.round(10 + c.y * (skyH - 20)), Math.round(c.w), dark ? 'rgba(59,53,112,.55)' : 'rgba(255,255,255,.75)', dark ? 'rgba(143,134,214,.5)' : '#fff');
   }
 
-  // 雪山
-  for (let sx = 0; sx < W; sx++) {
-    const wx = sx + camX * 0.08;
-    const h = 64 + 22 * Math.sin(wx * 0.009) + 12 * Math.sin(wx * 0.023 + 1) + 5 * Math.sin(wx * 0.07);
-    const y = Math.round(horizon - h);
-    ctx.fillStyle = P.mtnA;
-    ctx.fillRect(sx, y, 1, Math.round(h));
-    if (h > 78) { ctx.fillStyle = P.snow; ctx.fillRect(sx, y, 1, Math.round((h - 78) * 0.5) + 1); }
-  }
-  // 近雲（前層）
-  for (const c of CLOUDS.filter((c) => c.layer === 1)) {
+  scene.far(ctx, { ...o, P, dark, horizon });
+  // 近雲：只留在天空上半，不蓋住地標
+  if (!scene.space) for (const c of CLOUDS.filter((c) => c.layer === 1)) {
     const span = W + 200;
     const x = Math.round(((c.x - camX * 0.14 + time * c.sp * 1.4) % span + span) % span - 100);
-    cloud(ctx, x, Math.round(30 + c.y * (skyH - 10)), Math.round(c.w * 1.2), P.cloud, P.cloudHi);
+    cloud(ctx, x, Math.round(20 + c.y * (skyH - 46)), Math.round(c.w * 1.2), P.cloud, P.cloudHi);
   }
-  // 中景山丘
-  ctx.fillStyle = P.mtnB;
-  for (let sx = 0; sx < W; sx++) {
-    const wx = sx + camX * 0.18;
-    const h = 40 + 12 * Math.sin(wx * 0.015 + 2) + 6 * Math.sin(wx * 0.045);
-    ctx.fillRect(sx, Math.round(horizon - h), 1, Math.round(h));
-  }
-
-  // 遠方城市 + 台北 101 + 摩天輪（視差 0.35）
-  const par = 0.35, bw = 9;
-  const first = Math.floor((camX * par) / bw) - 2;
-  for (let k = first; k < first + W / bw + 4; k++) {
-    const r = hash(k);
-    const h = Math.round(10 + r * 30 + (hash(k + 0.5) > 0.85 ? 14 : 0));
-    const x = Math.round(k * bw - camX * par);
-    ctx.fillStyle = r > 0.5 ? P.city : P.city2;
-    ctx.fillRect(x, horizon - h, bw - 1, h);
-    for (let wy = horizon - h + 3; wy < horizon - 2; wy += 3) {
-      for (let wx = x + 1; wx < x + bw - 2; wx += 2) {
-        const on = hash(k * 31 + wy * 7 + wx) > (dark ? 0.62 : 0.7);
-        if (!on) continue;
-        const blink = dark && hash(k + wy) > 0.97 && Math.sin(time * 3 + k) > 0;
-        ctx.fillStyle = blink ? P.neon[k % P.neon.length] : P.cityWin;
-        ctx.fillRect(wx, wy, 1, 1);
-      }
-    }
-    if (dark && hash(k * 3) > 0.9) { // 屋頂霓虹招牌
-      ctx.fillStyle = Math.sin(time * 2.5 + k) > -0.3 ? P.neon[k % P.neon.length] : P.city2;
-      ctx.fillRect(x + 1, horizon - h - 3, bw - 3, 2);
-    }
-  }
-  const landmark = 380; // 每隔一段出現一次地標
-  const lfirst = Math.floor((camX * par - 200) / landmark);
-  for (let k = lfirst; k < lfirst + W / landmark + 3; k++) {
-    const x = Math.round(k * landmark + 220 - camX * par);
-    if (x < -80 || x > W + 80) continue;
-    if (k % 2 === 0) taipei101(ctx, x, horizon, P, time);
-    else ferris(ctx, x, horizon, P, time, dark);
-  }
-
   // 跑馬燈飛船（視差 0.2，慢慢飄）
   const span = W + 140;
   const bx = Math.round(((W * 0.6 - camX * 0.2 + time * 6) % span + span) % span - 70);

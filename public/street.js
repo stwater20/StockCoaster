@@ -50,7 +50,7 @@ export function updateStreet(st, dt, camX, W, onHonk) {
 }
 
 // 天空與遠景層（畫在世界畫布之前）
-export function drawBackdrop(ctx, st, W, offY, GROUND, time, theme, spots, rain = 0) {
+export function drawBackdrop(ctx, st, W, offY, GROUND, time, theme, spots, rain, scene) {
   const dark = theme === 'dark';
   // 下雨時天上有颱風
   if (rain > 0.3) {
@@ -63,24 +63,26 @@ export function drawBackdrop(ctx, st, W, offY, GROUND, time, theme, spots, rain 
     ctx.fillStyle = '#fff'; ctx.fillRect(cx - 1, cy - 1, 2, 2);
     spots.push({ x: cx - 18, y: cy - 12, w: 36, h: 24, ...LINKS.typhoon });
   }
-  // 高架軌道
-  const ry = offY + GROUND - 54;
-  ctx.fillStyle = dark ? 'rgba(120,130,190,.55)' : 'rgba(120,150,190,.55)';
-  ctx.fillRect(0, ry + 1, W, 2);
-  for (let x = ((-time * 0) | 0) % 40; x < W; x += 40) ctx.fillRect(x, ry + 3, 2, 54);
+  // 高架軌道（海邊和月球沒有火車）
+  const ry = offY + GROUND - 54, look = scene.train;
+  if (look) {
+    ctx.fillStyle = dark ? 'rgba(120,130,190,.55)' : 'rgba(120,150,190,.55)';
+    ctx.fillRect(0, ry + 1, W, 2);
+    for (let x = 0; x < W; x += 40) ctx.fillRect(x, ry + 3, 2, 54);
+  }
   const tr = st.train;
-  if (tr.on) {
+  if (tr.on && look) {
     const x0 = Math.round(tr.x);
     for (let k = 0; k < 4; k++) {
       const x = x0 - k * 19;
-      ctx.fillStyle = '#f4f6fa'; ctx.fillRect(x, ry - 8, 18, 8);
-      ctx.fillStyle = '#1e6fe0'; ctx.fillRect(x, ry - 3, 18, 2);
+      ctx.fillStyle = look.body; ctx.fillRect(x, ry - 8, 18, 8);
+      ctx.fillStyle = look.stripe; ctx.fillRect(x, ry - 3, 18, 2);
       ctx.fillStyle = dark ? '#ffe9a0' : '#9fd3ff';
       for (let w = 2; w < 16; w += 4) ctx.fillRect(x + w, ry - 7, 2, 2);
       ctx.fillStyle = '#333'; ctx.fillRect(x + 2, ry, 3, 1); ctx.fillRect(x + 13, ry, 3, 1);
     }
     ctx.fillStyle = '#ff8c1a'; ctx.fillRect(x0 + 15, ry - 8, 3, 3);
-    drawText(ctx, 'TRAIN', x0 - 57, ry - 15, dark ? '#ffd23f' : '#1e6fe0', 1, dark ? '#000' : '#fff');
+    drawText(ctx, look.name, x0 - 57, ry - 15, dark ? '#ffd23f' : '#1e6fe0', 1, dark ? '#000' : '#fff');
     spots.push({ x: x0 - 76, y: ry - 16, w: 96, h: 18, ...LINKS.train });
   }
   // 飛機拉布條

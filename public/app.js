@@ -2,8 +2,9 @@ import { PRESETS, KNOWN, RANGES, loadStock, loadPair, loadRides, loadNames, reso
 import { drawCard } from './card.js';
 import { puzzle, disguise, record, guess, marks, hint, NAME, TRIES } from './daily.js';
 import { drawBackground } from './bg.js';
+import { SCENES, autoMap } from './scenes.js';
 import { placeItems, collide, drawItems, popText, drawFloats, JUMP_V, JUMP_G } from './game.js';
-import { LINKS, draw101, drawTemple, drawStore, drawBoba, drawLanterns, drawGacha, drawParking, drawNoodle, drawGas, drawBillboard } from './taiwan.js';
+import { LINKS, drawTemple, drawStore, drawBoba, drawLanterns, drawGacha, drawParking, drawNoodle, drawGas, drawBillboard } from './taiwan.js';
 import { createStreet, updateStreet, drawBackdrop, drawRoad } from './street.js';
 import { predict } from './ai.js';
 import { ACHIEVEMENTS, store } from './achievements.js';
@@ -26,7 +27,7 @@ const LEADPX = 70, TAILPX = 90, PAD = 260;
 const HORIZON = 30;
 const G = 9.8;
 
-const ui = { code: '2330', vs: '', range: '1y', start: '', end: '', pax: '🐻', guess: 'skip', spd: 1, moon: false, mode: 'auto' };
+const ui = { code: '2330', vs: '', range: '1y', start: '', end: '', pax: '🐻', map: 'auto', guess: 'skip', spd: 1, moon: false, mode: 'auto' };
 const APP_ROOT = new URL('./', import.meta.url);
 const CODE_RE = /^[0-9A-Z]{4,6}$/;
 let NAMES = { ...KNOWN };
@@ -145,6 +146,16 @@ function pxLine(c, x0, y0, x1, y1) {
 const masked = () => !!track?.data.mystery && !track.data.revealed;
 const dayText = (i) => (masked() ? `第 ${i + 1} 天` : fmtDate(track.times[i]));
 
+// ---------- 地圖 ----------
+const sceneOf = () => SCENES[track?.map] || SCENES.taipei;
+// 神秘股的自動配圖只看題號，免得看背景就猜到產業
+const mapFor = (d) => (SCENES[ui.map] ? ui.map : ui.moon ? 'moon' : autoMap(d.mystery ? `#${d.mystery.n}` : d.code, false));
+function remap() {
+  if (!track || track.map === mapFor(track.data)) return;
+  track.map = mapFor(track.data);
+  track.canvas = renderWorld(track);
+}
+
 // ---------- 鋪軌道 ----------
 function buildTrack(data) {
   const pts = data.points;
@@ -206,7 +217,7 @@ function buildTrack(data) {
 
   track = {
     data, pred, N, T, closes, times, lo, hi, dx, X0, Xend, Xtoday, worldW, ys, S, weekly, yOf, rival,
-    sStart: S[PAD + 24], sEnd: S[Xend], sStop: S[worldW - PAD - 20],
+    sStart: S[PAD + 24], sEnd: S[Xend], sStop: S[worldW - PAD - 20], map: mapFor(data),
   };
   track.canvas = renderWorld(track);
   return track;
@@ -228,7 +239,9 @@ const dayAtX = (x) => (x - track.X0) / track.dx;
 
 // 靜態世界預先畫在一張長畫布上
 function renderWorld(tr) {
-  const th = TH();
+  const scene = SCENES[tr.map];
+  const th = { ...TH() };
+  if (scene.ground) [th.grass, th.grass2, th.dirt, th.dirt2] = scene.ground[theme];
   const c = document.createElement('canvas');
   c.width = tr.worldW; c.height = LH;
   const g = c.getContext('2d');
@@ -252,8 +265,15 @@ function renderWorld(tr) {
     const top = GROUND - h;
     const r = chgOf(i);
     if (skip) { skip--; continue; }
-    // 台灣街景：成交量最大那天是 101，其餘偶爾是廟、超商
-    if (i === iMaxV) { draw101(g, X0 + i * dx, GROUND, h + 22, dark); lastTop = null; continue; }
+    // 成交量最大那天是地標，其餘依地圖蓋房子或種樹
+    if (i === iMaxV) { scene.peak(g, X0 + i * dx, GROUND, h + 22, dark); lastTop = null; continue; }
+    if (scene.day) {
+      const cx = X0 + i * dx;
+      scene.day(g, { cx, bx, base: GROUND, w, h, tip: r >= 0 ? '#ff4757' : '#2ed573', rnd, dark, last: lastTop });
+      lastTop = [cx, top];
+      if (!billboardDone && h > 44 && i > N * 0.15) { billboardDone = true; worldSpots.push(drawBillboard(g, cx - 18, top - 4)); }
+      continue;
+    }
     const kind = rnd();
     if (h < 26 && kind < 0.09 && i + 2 < N && i + 2 !== iMaxV && i + 1 !== iMaxV) {
       drawTemple(g, bx, GROUND, dx * 3 - 1);
@@ -339,10 +359,15 @@ function renderWorld(tr) {
   g.fillStyle = th.dirt2;
   for (let y = GROUND + 14; y < LH; y += 3) for (let x = (y * 7) % 5; x < worldW; x += 5) g.fillRect(x, y, 1, 1);
   g.fillStyle = th.grass; g.fillRect(0, GROUND, worldW, 2);
-  g.fillStyle = dark ? '#2c2f40' : '#6d7385'; g.fillRect(0, GROUND + 2, worldW, 10);
-  g.fillStyle = dark ? '#d8c070' : '#ffffff';
-  for (let x = 0; x < worldW; x += 8) g.fillRect(x, GROUND + 7, 4, 1);
-  g.fillStyle = dark ? '#555a70' : '#b7bccb'; g.fillRect(0, GROUND + 12, worldW, 1);
+  if (scene.road !== false) {
+    g.fillStyle = dark ? '#2c2f40' : '#6d7385'; g.fillRect(0, GROUND + 2, worldW, 10);
+    g.fillStyle = dark ? '#d8c070' : '#ffffff';
+    for (let x = 0; x < worldW; x += 8) g.fillRect(x, GROUND + 7, 4, 1);
+    g.fillStyle = dark ? '#555a70' : '#b7bccb'; g.fillRect(0, GROUND + 12, worldW, 1);
+  } else for (let x = 12; x < worldW; x += 34 + (x % 23)) { // 月球坑洞
+    g.fillStyle = th.dirt2; g.fillRect(x, GROUND + 5 + (x % 4), 11, 3);
+    g.fillStyle = th.grass2; g.fillRect(x + 1, GROUND + 4 + (x % 4), 9, 1);
+  }
   g.fillStyle = th.grass2;
   for (let x = 0; x < worldW; x += 3) g.fillRect(x, GROUND - ((x * 13) % 7 === 0 ? 1 : 0), 1, 2);
   // 彩蛋：扭蛋機、停車場（可以點）
@@ -420,15 +445,16 @@ function drawSky(dt, camX, time) {
   }
   music.setMood(key === 'base' ? 'calm' : key);
   const k = Math.min(1, dt * 1.2);
-  sky.top = mix(sky.top, hex(th.sky[key][0]), k);
-  sky.bot = mix(sky.bot, hex(th.sky[key][1]), k);
+  const scene = sceneOf(), tone = key === 'base' && scene.sky ? scene.sky[theme] : th.sky[key];
+  sky.top = mix(sky.top, hex(tone[0]), k);
+  sky.bot = mix(sky.bot, hex(tone[1]), k);
   let ticker = 'STOCKCOASTER  TW STOCKS';
   if (track) {
     const d = clamp(ride ? ride.day : track.N - 1, 0, track.T - 1);
     const p = track.closes[d], r = d > 0 ? p / track.closes[d - 1] - 1 : 0;
     ticker = `${track.data.code}  ${fmtPx(p)}  ${r >= 0 ? '+' : ''}${(r * 100).toFixed(2)}%`;
   }
-  bgSpots.blimp = drawBackground(ctx, { W, offY, GROUND, camX, time, dt, theme, top: sky.top, bot: sky.bot, ticker });
+  bgSpots.blimp = drawBackground(ctx, { W, offY, GROUND, camX, time, dt, theme, top: sky.top, bot: sky.bot, ticker, scene });
 }
 
 // ---------- 粒子：煙火、金幣、雨、速度線 ----------
@@ -654,6 +680,19 @@ function buildMenu() {
     pax.appendChild(b);
   });
   seg('paxSeg', (v) => { ui.pax = v; drawLogo(); });
+  try { const m = localStorage.getItem('stockcoaster.map'); if (SCENES[m]) ui.map = m; } catch { /* 無痕模式 */ }
+  for (const [k, ico, name] of [['auto', '🎲', '自動'], ...Object.entries(SCENES).map(([k, s]) => [k, s.ico, s.name[0]])]) {
+    const b = document.createElement('button');
+    b.dataset.v = k; b.type = 'button';
+    b.textContent = `${ico} ${name}`;
+    b.classList.toggle('on', k === ui.map);
+    $('mapSeg').appendChild(b);
+  }
+  seg('mapSeg', (v) => {
+    ui.map = v;
+    try { localStorage.setItem('stockcoaster.map', v); } catch { /* 無痕模式 */ }
+    remap();
+  });
   seg('rangeSeg', (v) => {
     ui.range = v;
     $('dateRow').classList.toggle('hidden', v !== 'custom');
@@ -891,6 +930,7 @@ function beginRide() {
   renderOracle();
   if (new Date().getHours() < 5) unlock('night');
   if (store.addPax(ui.pax) >= PAX.length) unlock('allpax');
+  if (store.addMap(track.map) >= Object.keys(SCENES).length) unlock('allmaps');
   $('scoreCard').classList.toggle('hidden', !ride.game);
   updateScoreHUD();
   $('vsCard').classList.toggle('hidden', !track.rival && !masked());
@@ -1500,6 +1540,7 @@ addEventListener('keydown', (e) => {
     keyBuf = '';
     ui.moon = !ui.moon;
     drawLogo();
+    if (mode === 'menu') remap(); // 地圖設成自動時，火箭模式直接上月球
     toast('🚀', ui.moon ? 'To the Moon 模式啟動' : 'To the Moon 模式關閉', ui.moon ? '列車改裝火箭推進器：爬坡更輕鬆、最低速更快' : '回到地球，重力恢復正常');
     if (ui.moon) unlock('moon');
   }
@@ -1581,15 +1622,15 @@ function tick(now) {
   ctx.imageSmoothingEnabled = false;
   drawSky(dt, camX, clock);
   spots.length = 0;
-  updateStreet(street, dt, camX, W, onHonk);
-  drawBackdrop(ctx, street, W, offY, GROUND, clock, theme, spots, rainAmt);
+  updateStreet(street, dt, camX, W, sceneOf().road === false ? null : onHonk);
+  drawBackdrop(ctx, street, W, offY, GROUND, clock, theme, spots, rainAmt, sceneOf());
   if (bgSpots.blimp) spots.push(bgSpots.blimp);
   if (track) {
     const cx = Math.round(camX);
     const w = Math.min(W, track.worldW - cx);
     ctx.drawImage(track.canvas, cx, 0, w, LH, 0, offY, w, LH);
     for (const sp of track.spots || []) spots.push({ ...sp, x: sp.x - cx, y: sp.y + offY });
-    drawRoad(ctx, street, cx, offY, W, clock, spots);
+    if (sceneOf().road !== false) drawRoad(ctx, street, cx, offY, W, clock, spots);
     drawFallingCars(dt, cx);
     if (ride && ride.items.length) drawItems(ctx, ride.items, cx, offY, W, clock);
     drawTrain(cx);

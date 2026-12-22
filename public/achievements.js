@@ -34,6 +34,7 @@ export const ACHIEVEMENTS = [
   { id: 'duel', ico: '⚔️', name: '雙股對決', desc: '讓兩檔股票同一天出發' },
   { id: 'detective', ico: '🕵️', name: '走勢偵探', desc: '猜中一次每日神秘股' },
   { id: 'detective7', ico: '🔎', name: '名偵探', desc: '連續 7 天猜中每日神秘股' },
+  { id: 'allmaps', ico: '🗺️', name: '環遊大玩家', desc: '六張地圖都坐過一次' },
   { id: 'photo', ico: '📸', name: '打卡留念', desc: '做一張成績圖卡' },
   { id: 'timewarp', ico: '⏩', name: '時光跳躍', desc: '點小地圖跳到別的日子' },
   { id: 'moon', ico: '🚀', name: 'To the Moon', desc: '？？？（找找彩蛋）' },
@@ -48,7 +49,7 @@ function load() {
 function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* 隱私模式 */ } }
 
 export const store = (() => {
-  const s = Object.assign({ got: {}, stocks: [], pax: [], correct: 0, rides: 0 }, load());
+  const s = Object.assign({ got: {}, stocks: [], pax: [], maps: [], correct: 0, rides: 0 }, load());
   return {
     get state() { return s; },
     has: (id) => !!s.got[id],
@@ -60,6 +61,7 @@ export const store = (() => {
     },
     addStock(code) { if (!s.stocks.includes(code)) s.stocks.push(code); save(s); return s.stocks.length; },
     addPax(p) { if (!s.pax.includes(p)) s.pax.push(p); save(s); return s.pax.length; },
+    addMap(m) { if (!s.maps.includes(m)) s.maps.push(m); save(s); return s.maps.length; },
     addCorrect() { s.correct++; save(s); return s.correct; },
     addRide() { s.rides++; save(s); return s.rides; },
     count: () => Object.keys(s.got).length,

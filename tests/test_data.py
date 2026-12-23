@@ -158,6 +158,18 @@ class DataTest(unittest.TestCase):
         self.assertAlmostEqual(prices.stats(series, 1)["mdd"], -0.2)
         self.assertIsNone(prices.stats(series, 3))
 
+    def test_source_credit_and_no_ads(self):
+        """FinMind 免費版的條件：要標示來源、限非商業用途（不能放廣告）"""
+        stocks = {"2330": {"name": "台積電", "market": "TWSE", "industry": "半導體業"}, "NVDA": {"name": "輝達", "market": "US", "industry": "半導體"}}
+        pages = []
+        for code in (None, "2330", "NVDA"):
+            pages.append(seo.about_html(stocks, code, stocks.get(code), "../" if code else ""))
+        for html in pages:
+            self.assertIn("股價資料來源：FinMind", html)
+        root = Path(__file__).resolve().parent.parent
+        for f in ["content.py", "seo.py", *[str(x.relative_to(root)) for x in (root / "public").rglob("*") if x.suffix in (".html", ".js")]]:
+            self.assertNotIn("adsbygoogle", (root / f).read_text(encoding="utf-8"), f)
+
 
 if __name__ == "__main__":
     unittest.main()

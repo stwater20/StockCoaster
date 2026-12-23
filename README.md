@@ -43,7 +43,9 @@ Pages 上沒有 Python 代理，前端會改用 FinMind 公開 API（支援 CORS
 
 > FinMind 條款不允許公開散布原始資料（所有方案都一樣），所以**不要把股價存成網站檔案或放進 git**。建置時抓的股價只留在 `.cache/prices/`，網站上只放算出來的報酬表。
 
-**正在換掉 FinMind**：台股清單已改用證交所、櫃買中心的開放資料（`official.py`，可商用、可再散布）。每日收盤由 `market-data.yml` 存到 `market-data` 分支累積；歷史股價補齊後，走勢也會改用這份資料。
+> **這個站不能放廣告**：FinMind 免費版只限非商業用途。`sectools.tw` 的 AdSense 是 Cloudflare Zaraz 統一加的，已用封鎖觸發程序「Exclude stockcoaster」排除這個子網域，請不要拿掉。要放廣告就得改用商用方案或換資料來源。
+
+台股清單用證交所、櫃買中心的開放資料（`official.py`，可商用、可再散布）。每日收盤另外由 `market-data.yml` 存到 `market-data` 分支累積，網站目前沒有用到，是日後不靠 FinMind 的備案。證交所、櫃買中心**官網**的條款禁止用程式下載，不要拿來補歷史股價。
 
 - repo secret `SEC_CONTACT`（選填）：設定後會一併抓美國證管會的美股收盤價，對方要求標明「名稱 + 聯絡信箱」
 - repo secret `FINMIND_TOKEN`（選填）：提高建置時的查詢上限

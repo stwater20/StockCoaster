@@ -694,14 +694,15 @@ def render_privacy(site, stocks):
     p = "../"
     body = (
         _sec("不用註冊", [
-            "股市雲霄飛車不需要註冊或登入，不會要求你提供姓名、Email、電話等個人資料。不過網站有放 Google 廣告和 Cloudflare 的流量統計，它們會處理一些瀏覽資訊，說明如下。"])
-        + _sec("廣告與 Cookie", [
-            "<ul><li><b>Google AdSense</b>：包含 Google 在內的第三方供應商會使用 Cookie，根據你先前造訪本站或其他網站的紀錄放送廣告。"
-            "Google 會因此取得 IP 位址、瀏覽器與裝置資訊、瀏覽的頁面等資料，處理方式見"
+            "股市雲霄飛車不需要註冊或登入，不會要求你提供姓名、Email、電話等個人資料。網站沒有放第三方廣告，只有流量統計，它會處理一些瀏覽資訊，說明如下。"])
+        + _sec("流量統計與 Cookie", [
+            "<p>這個網站<b>沒有放第三方廣告</b>，只有兩個統計工具，用來了解有多少人來玩、網站跑得順不順：</p>"
+            "<ul><li><b>Google Analytics</b>：統計瀏覽量、來源網站和大概的裝置類型，會用 Cookie 分辨是不是同一個瀏覽器，處理方式見"
             "<a href=\"https://policies.google.com/technologies/partner-sites?hl=zh-TW\" target=\"_blank\" rel=\"noopener\">Google 如何使用合作網站的資訊</a>。</li>"
-            "<li>不想看到個人化廣告，可以到 <a href=\"https://myadcenter.google.com/\" target=\"_blank\" rel=\"noopener\">Google 我的廣告中心</a>關閉，或在瀏覽器封鎖第三方 Cookie，都不影響遊玩。</li>"
-            "<li><b>Cloudflare 網站分析</b>：統計瀏覽量、來源網站和載入速度，用來了解網站跑得順不順，見"
-            "<a href=\"https://www.cloudflare.com/privacypolicy/\" target=\"_blank\" rel=\"noopener\">Cloudflare 隱私權政策</a>。</li></ul>"])
+            "<li><b>Cloudflare 網站分析</b>：統計瀏覽量、來源網站和載入速度，見"
+            "<a href=\"https://www.cloudflare.com/privacypolicy/\" target=\"_blank\" rel=\"noopener\">Cloudflare 隱私權政策</a>。</li></ul>"
+            "<p>不想被統計的話，在瀏覽器封鎖 Cookie 或安裝 <a href=\"https://tools.google.com/dlpage/gaoptout?hl=zh-TW\" target=\"_blank\" rel=\"noopener\">Google Analytics 停用外掛</a>，都不影響遊玩。</p>"
+            "<p>2026 年 12 月 23 日以前，這個網站放過 Google 廣告；SecTools.tw 旗下的其他網站現在也有。你的瀏覽器可能還留著它們的 Cookie，清除網站資料就會消失。</p>"])
         + _sec("存在你瀏覽器裡的東西", [
             "<p>為了記住你的進度，網站自己會用瀏覽器的 localStorage 存以下資料，<b>只存在你自己的裝置上</b>，不會上傳：</p>"
             "<ul><li>解鎖的成就、坐過的次數、猜對的次數、坐過哪些股票</li><li>遊戲模式的最高分</li><li>每日神秘股的作答紀錄和連續天數</li><li>日間／夜間主題、地圖設定</li><li>查過的股價（下次開啟比較快，也少打擾資料源）</li></ul>"
@@ -713,10 +714,10 @@ def render_privacy(site, stocks):
         + _sec("分享功能", [
             "按「分享這趟」或「成績圖卡」時，會用你裝置內建的分享功能、複製到剪貼簿或存成圖片，內容是這趟的網址與成績。圖卡在你的裝置上產生，不會上傳，由你自己決定要不要傳出去。"])
         + f'<p>相關說明：<a href="{p}about/">關於本站</a>・<a href="{p}disclaimer/">免責聲明</a></p>' + _more(p))
-    return _page(site, "privacy/", p, "隱私權說明：Cookie、廣告與資料存放 – 股市雲霄飛車",
-                 "股市雲霄飛車免註冊，成就與最高分只存在你的瀏覽器。說明網站的 Google 廣告、Cookie、流量統計，以及會連到哪些外部服務。",
-                 "隱私權,隱私權政策,Cookie,Google AdSense,股市雲霄飛車",
-                 "隱私權說明", "免註冊。你的成就和最高分只存在你自己的瀏覽器裡；網站有 Google 廣告和流量統計，這裡說明它們會用到什麼。",
+    return _page(site, "privacy/", p, "隱私權說明：Cookie、流量統計與資料存放 – 股市雲霄飛車",
+                 "股市雲霄飛車免註冊，成就與最高分只存在你的瀏覽器。網站沒有廣告，這裡說明 Cookie、流量統計，以及會連到哪些外部服務。",
+                 "隱私權,隱私權政策,Cookie,Google Analytics,股市雲霄飛車",
+                 "隱私權說明", "免註冊。你的成就和最高分只存在你自己的瀏覽器裡；網站沒有廣告，只有流量統計，這裡說明它會用到什麼。",
                  body, [("股市雲霄飛車", ""), ("隱私權說明", "privacy/")], [])
 
 

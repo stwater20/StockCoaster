@@ -285,6 +285,7 @@ def about_html(stocks, code=None, info=None, prefix=""):
         '<a href="https://tesla-roadster.sectools.tw/?utm_source=stockcoaster" target="_blank" rel="noopener">Roadster Rush 閃三寶賽車</a>、'
         '<a href="https://car.sectools.tw/?utm_source=stockcoaster" target="_blank" rel="noopener">停好停滿停車挑戰</a>'
         "，全部免費、免安裝、免註冊，隨點即玩。</p>")
+    parts.append(f'<p>股價資料來源：FinMind（台股原始資料：臺灣證券交易所、證券櫃檯買賣中心），可能有延遲或錯誤，不構成投資建議。<a href="{prefix}about/">關於本站</a></p>')
     return "\n".join(parts)
 
 

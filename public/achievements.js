@@ -40,6 +40,10 @@ export const ACHIEVEMENTS = [
   { id: 'allmaps', ico: '🗺️', name: L('環遊大玩家', 'World Tour'), desc: L('六張地圖都坐過一次', 'Ride on all six maps') },
   { id: 'photo', ico: '📸', name: L('打卡留念', 'Say Cheese'), desc: L('做一張成績圖卡', 'Make a result card') },
   { id: 'timewarp', ico: '⏩', name: L('時光跳躍', 'Time Warp'), desc: L('點小地圖跳到別的日子', 'Jump to another day on the minimap') },
+  { id: 'runaway', ico: '🚨', name: L('煞車是裝飾品', 'Brakes Are Optional'), desc: L('坐完一趟失速列車', 'Finish a runaway train ride') },
+  { id: 'fullcrew', ico: '👯', name: L('揪團主', 'Party Starter'), desc: L('找齊 5 個人坐同一班失速列車', 'Get 5 people on one runaway train') },
+  { id: 'laststand', ico: '🧲', name: L('屁股有磁鐵', 'Glued to the Seat'), desc: L('在失速列車上撐到最後', 'Be the last one on the runaway train') },
+  { id: 'firstfly', ico: '🧋', name: L('今天我請客', 'Drinks Are on Me'), desc: L('第一個被失速列車甩飛', 'Be the first one thrown off') },
   { id: 'moon', ico: '🚀', name: 'To the Moon', desc: L('？？？（找找彩蛋）', '??? (there is a secret)') },
   { id: 'curious', ico: '🐣', name: L('好奇寶寶', 'Curious Cat'), desc: L('？？？（logo 好像可以點）', '??? (the logo looks clickable)') },
 ];

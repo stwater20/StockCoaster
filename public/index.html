@@ -16,6 +16,14 @@
       if (!t) { var h = (new Date().getUTCHours() + 8) % 24; t = h >= 6 && h < 18 ? 'light' : 'dark'; } // 預設跟著台灣時間：白天亮、晚上暗
       document.documentElement.dataset.theme = t;
     })();
+    // 失速列車的車票（#t=…）裡有大家的綽號：先收起來、從網址拿掉，後面載入的流量統計才不會讀到
+    (function () {
+      var h = location.hash;
+      addEventListener('hashchange', function () { if (/^#t=/.test(location.hash)) location.reload(); });
+      if (!/^#t=/.test(h)) return;
+      try { sessionStorage.setItem('stockcoaster.ticket', h.slice(3)); } catch (e) {}
+      history.replaceState(null, '', location.pathname + location.search);
+    })();
   </script>
 <style>
 /* SecTools.tw support */
@@ -75,6 +83,12 @@ a.st-coffee:focus-visible { outline: 2px solid currentColor; outline-offset: 4px
       <span class="d-text"><b id="dailyTitle">每日神秘股</b><small id="dailySub">遮住名字的真實走勢，坐完猜是哪一檔</small></span>
       <span class="d-go" id="dailyGo">開始猜</span>
     </button>
+    <button type="button" class="daily run" id="runCard" aria-expanded="false" aria-controls="crewBox">
+      <span class="gicon">🚨</span>
+      <span class="d-text"><b>失速列車：揪朋友一起坐</b><small>煞車壞了！看誰先被甩飛，第一個請喝珍奶</small></span>
+      <span class="d-go">揪團</span>
+    </button>
+    <div class="crewbox hidden" id="crewBox"></div>
 
     <div class="label-row"><div class="label">熱門路線</div>
       <div class="seg market" id="marketSeg"><button type="button" data-v="tw" class="on">🇹🇼 台股</button><button type="button" data-v="us">🇺🇸 美股</button></div></div>
@@ -124,6 +138,7 @@ a.st-coffee:focus-visible { outline: 2px solid currentColor; outline-offset: 4px
     <div class="seg" id="modeSeg">
       <button data-v="auto" class="on">🎢 自動觀賞：放著看就好</button>
       <button data-v="game">🎮 遊戲模式：撿紅包、躲炸彈</button>
+      <button data-v="runaway">🚨 失速列車：看誰先被甩飛</button>
     </div>
 
     <div class="label">發車前猜猜看：抵達終點時，股價會比出發時……</div>
@@ -151,6 +166,8 @@ a.st-coffee:focus-visible { outline: 2px solid currentColor; outline-offset: 4px
 
   <!-- 搭乘中 HUD -->
   <section id="hud" class="hidden">
+    <div id="alarm" class="hidden"></div>
+    <div id="tags" aria-hidden="true"></div>
     <div class="hud-card glass stock">
       <div class="hud-name" id="hudName">—</div>
       <div class="hud-date" id="hudDate">—</div>
@@ -158,6 +175,7 @@ a.st-coffee:focus-visible { outline: 2px solid currentColor; outline-offset: 4px
       <div class="hud-ret">累積 <b id="hudRet">0%</b></div>
       <div class="hud-score hidden" id="scoreCard"><span id="hudHearts"></span><b id="hudScore">0</b><small id="hudCombo"></small></div>
       <div class="hud-vs hidden" id="vsCard"></div>
+      <div class="hud-vs hidden" id="crewCard"></div>
     </div>
     <div class="hud-card glass gauges">
       <div class="g"><span>時速</span><b id="hudSpeed">0</b><small>km/h</small></div>

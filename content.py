@@ -372,11 +372,11 @@ def nav_html(prefix):
             f'<h3>主題路線</h3><ul class="stock-links">{themes}</ul>'
             '<h3>實用小工具</h3><ul class="stock-links">' + "".join(f'<li><a href="{prefix}{u}">{t}</a></li>' for u, t in TOOLS) + "</ul>"
             f'<p><a href="{prefix}us/">🇺🇸 美股路線</a>・<a href="{prefix}industry/">📂 依產業找台股</a>・<a href="{prefix}learn/">📖 股市名詞小教室</a>・'
-            f'<a href="{prefix}daily/">🕵️ 每日神秘股</a>・<a href="{prefix}ride/">🎢 所有經典名場面</a>・<a href="{prefix}vs/">⚔️ 所有雙股 PK</a></p>'
+            f'<a href="{prefix}daily/">🕵️ 每日神秘股</a>・<a href="{prefix}runaway/">🚨 失速列車揪團</a>・<a href="{prefix}ride/">🎢 所有經典名場面</a>・<a href="{prefix}vs/">⚔️ 所有雙股 PK</a></p>'
             f'<p class="legal"><a href="{prefix}about/">關於本站</a>・<a href="{prefix}disclaimer/">免責聲明</a>・<a href="{prefix}privacy/">隱私權說明</a></p>')
 
 
-NAV = [("daily/", "每日一題"), ("us/", "美股"), ("ride/", "名場面"), ("vs/", "PK"), ("dca/", "定期定額"), ("learn/", "小教室"), ("about/", "關於")]
+NAV = [("daily/", "每日一題"), ("runaway/", "失速列車"), ("us/", "美股"), ("ride/", "名場面"), ("vs/", "PK"), ("dca/", "定期定額"), ("learn/", "小教室"), ("about/", "關於")]
 FOOTER = """<p>股價資料來源：FinMind（台股原始資料：臺灣證券交易所、證券櫃檯買賣中心）。AI 走勢推演為統計推估，純屬娛樂，不構成投資建議。</p>
     <p><a href="{p}about/">關於本站</a>・<a href="{p}disclaimer/">免責聲明</a>・<a href="{p}privacy/">隱私權說明</a>・<a href="{alt}" hreflang="en" lang="en">English</a></p>
     <p><a href="{sectools}" target="_blank" rel="noopener">🧰 SecTools.tw</a>：火車駕駛、飛行模擬、資安扭蛋機……更多免費小遊戲，免註冊隨點即玩</p>"""
@@ -533,6 +533,32 @@ def render_daily(template, site):
                       about=about, prefix=prefix, attrs='data-code="2330" data-daily="1"', path="daily/")
 
 
+RUNAWAY_FAQ = [
+    ("失速列車怎麼揪朋友？", "填好綽號，按「複製邀請連結」貼到 LINE 群組就行。朋友打開連結，會看到整團人坐在同一班車上；想加入就自己填綽號上車，再把新的連結傳回群組。"),
+    ("誰會先被甩飛？", "程式會找出這段期間跌最慘的幾天，每天甩飛一個人，最後剩一個。日期和跌幅都是真的，誰先飛則由車票抽籤決定，每個人的機會一樣，跟會不會選股無關。"),
+    ("大家看到的結果會一樣嗎？", "會。名單、股票、期間和班次都寫在連結裡，同一條連結不管誰打開、什麼時候打開，名次都相同。多一個人上車，或按「再發一班」，就會重新洗牌。"),
+    ("朋友自己上車以後，其他人看得到嗎？", "要把新的連結傳回群組才看得到，因為這裡沒有資料庫，不會自動同步。兩個朋友各自上車也沒關係，打開對方的連結會出現「一起接過來」，按一下就併成一班。"),
+    ("綽號會被存起來嗎？", "我們沒有資料庫，不會收集名單。綽號只存在連結和你自己的瀏覽器裡。拿到連結的人都看得到，所以填綽號就好，不要填本名。"),
+    ("一個人也能玩嗎？", "可以，會有四個路人陪你坐。一班車最多 10 個人。"),
+]
+
+
+def render_runaway(template, site):
+    prefix, url = app_root(site), f"{site}runaway/"
+    title = "失速列車：揪朋友一起坐，看誰先被甩飛 – 股市雲霄飛車"
+    desc = "煞車壞掉的股市雲霄飛車！填上朋友的綽號，把連結傳到 LINE 群組，看誰撐到最後、誰第一個飛出去請喝珍奶。免註冊、免下載，一次最多 10 個人。"
+    ld = [{"@context": "https://schema.org", "@type": "WebPage", "name": title, "url": url, "description": desc, "inLanguage": "zh-TW"},
+          _faq(RUNAWAY_FAQ), _breadcrumb(site, [("股市雲霄飛車", site), ("失速列車", url)])]
+    head = meta_head(site, title, desc, url, "揪團小遊戲,LINE群組遊戲,誰請客,抽籤請客,抽籤小遊戲,多人小遊戲,股市遊戲,失速列車,股市雲霄飛車", ld)
+    about = ("<h2>失速列車：煞車壞了，朋友還在車上</h2>"
+             "<p>選一檔股票，把朋友的綽號填上去，一整團人就坐進同一班雲霄飛車。開到一半煞車會壞掉，車越跑越快，每遇到一次大跌就有一個人被甩出去，掉進珍奶攤、掛在 101 塔尖，或落在垃圾車上聽〈少女的祈禱〉。</p>"
+             "<p>午餐後不知道誰要請飲料、聚餐不知道誰去洗碗，開一班車就有答案。第一個被甩飛的人要做什麼，發車前可以先選好。</p>"
+             + "".join(f"<h3>{_e(q)}</h3><p>{_e(a)}</p>" for q, a in RUNAWAY_FAQ)
+             + "<h3>想要刺激一點？</h3><ul><li>選波動大的股票，或把期間換成股災那幾年，跌幅會很有感。</li><li>人越多，飛出去的次數越多；五個人以上最熱鬧。</li><li>開車途中點畫面，車上的人會跟著尖叫。</li></ul>" + nav_html(prefix))
+    return render_app(template, head=head, h1="失速列車：看誰先被甩飛", sub="煞車壞了，朋友還在車上。填綽號、傳連結，第一個飛出去的請喝珍奶。",
+                      about=about, prefix=prefix, attrs='data-code="2330" data-runaway="1"', path="runaway/")
+
+
 def render_us(site, stocks):
     p = "../"
     groups = "".join(f'<h2>{_e(g)}</h2><div class="grid">' + "".join(_card(c, stocks, p) for c in codes) + "</div>" for g, codes in us.GROUPS)
@@ -663,6 +689,7 @@ def render_about(site, stocks):
             "<ol><li>選一檔股票或 ETF：台股、美股都有熱門路線，也可以自己輸入代號或名稱，或從<a href=\"" + p + "ride/\">經典名場面</a>挑一段歷史。</li>"
             "<li>選期間：近 3 個月到 10 年，或自訂起訖日期。</li>"
             "<li>按「發車！」。預設是自動觀賞，放著看就好；想挑戰可以切到遊戲模式，點畫面跳躍、撿金幣紅包、閃利空炸彈。</li>"
+            f'<li>想揪朋友，就開一班<a href="{p}runaway/">失速列車</a>：填綽號、傳連結，看誰先被甩飛。</li>'
             "<li>想比較兩檔？在「雙股 PK」填第二個代號，兩檔會同一天出發，含股利一起算。</li>"
             "<li>坐車時點下方小地圖，可以跳到任一天。</li>"
             "<li>到終點後選擇「一飛衝天」或「直接掉下去」，然後看結算：期間報酬、最大回檔、創新高次數、尖叫次數。</li></ol>"])
@@ -736,7 +763,7 @@ def render_privacy(site, stocks):
             "<p>2026 年 12 月 23 日以前，這個網站放過 Google 廣告；SecTools.tw 旗下的其他網站現在也有。你的瀏覽器可能還留著它們的 Cookie，清除網站資料就會消失。</p>"])
         + _sec("存在你瀏覽器裡的東西", [
             "<p>為了記住你的進度，網站自己會用瀏覽器的 localStorage 存以下資料，<b>只存在你自己的裝置上</b>，不會上傳：</p>"
-            "<ul><li>解鎖的成就、坐過的次數、猜對的次數、坐過哪些股票</li><li>遊戲模式的最高分</li><li>每日神秘股的作答紀錄和連續天數</li><li>日間／夜間主題、地圖設定</li><li>查過的股價（下次開啟比較快，也少打擾資料源）</li></ul>"
+            "<ul><li>解鎖的成就、坐過的次數、猜對的次數、坐過哪些股票</li><li>遊戲模式的最高分</li><li>每日神秘股的作答紀錄和連續天數</li><li>失速列車的乘客綽號、角色和誰請客的設定</li><li>日間／夜間主題、地圖設定</li><li>查過的股價（下次開啟比較快，也少打擾資料源）</li></ul>"
             "<p>想清除的話，清除瀏覽器的網站資料即可；用無痕模式時這些資料不會被保留。</p>"])
         + _sec("會連到哪些外部服務", [
             "<ul><li><b>FinMind</b>：你選好股票後，瀏覽器會直接向 FinMind 的公開 API 查詢股價，查詢內容只有股票代號和日期區間；跟一般連線一樣，對方會看到你的 IP 位址。</li>"
@@ -744,6 +771,9 @@ def render_privacy(site, stocks):
             "<li><b>SecTools.tw 連結</b>：點畫面中的彩蛋或推廣連結會開啟 SecTools.tw 旗下網站，網址帶有 utm 參數，用來知道是從股市雲霄飛車點過去的。</li></ul>"])
         + _sec("分享功能", [
             "按「分享這趟」或「成績圖卡」時，會用你裝置內建的分享功能、複製到剪貼簿或存成圖片，內容是這趟的網址與成績。圖卡在你的裝置上產生，不會上傳，由你自己決定要不要傳出去。"])
+        + _sec("失速列車的邀請連結", [
+            "失速列車沒有資料庫。大家的綽號、角色、股票和期間都直接寫在邀請連結裡（網址 # 後面那一段），所以拿到連結的人都看得到名單，請填綽號，不要填本名或電話。",
+            "瀏覽器開啟連結時不會把 # 後面的內容送到主機；頁面也會先把這一段從網址拿掉，才載入上面說的流量統計，所以統計工具不會收到綽號。按「傳到 LINE」時，邀請文字和連結會交給 LINE，由你選擇要傳給誰。"])
         + f'<p>相關說明：<a href="{p}about/">關於本站</a>・<a href="{p}disclaimer/">免責聲明</a></p>' + _more(p))
     return _page(site, "privacy/", p, "隱私權說明：Cookie、流量統計與資料存放 – 股市雲霄飛車",
                  "股市雲霄飛車免註冊，成就與最高分只存在你的瀏覽器。網站沒有廣告，這裡說明 Cookie、流量統計，以及會連到哪些外部服務。",
@@ -754,7 +784,7 @@ def render_privacy(site, stocks):
 
 def _more(p):
     return ('<h2>繼續逛</h2><ul class="links">'
-            f'<li><a href="{p}">🎢 首頁：自己選一檔發車</a></li><li><a href="{p}daily/">🕵️ 每日神秘股</a></li><li><a href="{p}ride/">🎬 經典名場面</a></li><li><a href="{p}vs/">⚔️ 雙股 PK</a></li>'
+            f'<li><a href="{p}">🎢 首頁：自己選一檔發車</a></li><li><a href="{p}daily/">🕵️ 每日神秘股</a></li><li><a href="{p}runaway/">🚨 失速列車揪團</a></li><li><a href="{p}ride/">🎬 經典名場面</a></li><li><a href="{p}vs/">⚔️ 雙股 PK</a></li>'
             f'<li><a href="{p}us/">🇺🇸 美股路線</a></li><li><a href="{p}theme/">🗂️ 主題路線</a></li><li><a href="{p}industry/">📂 產業分類</a></li>'
             f'<li><a href="{p}learn/">📖 股市名詞小教室</a></li>' + "".join(f'<li><a href="{p}{u}">{t}</a></li>' for u, t in TOOLS) + "</ul>")
 
@@ -773,6 +803,7 @@ def extra_pages(template, site, stocks):
     out["vs/"] = render_vs_index(site, stocks)
     out["us/"] = render_us(site, stocks)
     out["daily/"] = render_daily(template, site)
+    out["runaway/"] = render_runaway(template, site)
     for x in PAIRS:
         out[f'vs/{x["slug"]}/'] = render_vs(template, site, x["slug"], stocks)
     for t in THEMES:

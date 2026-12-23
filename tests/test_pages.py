@@ -109,6 +109,18 @@ class PagesTest(unittest.TestCase):
             self.assertIn("FinMind", page, path)
             self.assertNotRegex(page, r"&lt;/?(a|p|b|li)\b", path)  # 標籤被當成文字印出來
 
+    def test_runaway_page(self):
+        for path in ("runaway/", "en/runaway/", "", "2330/"):
+            page = self.pages[path]
+            strip = page.index("sessionStorage.setItem('stockcoaster.ticket'")
+            scripts = [m.start() for m in re.finditer(r"<script\b[^>]*\bsrc=", page)]
+            self.assertTrue(scripts and strip < min(scripts), f"{path} 要先把綽號從網址拿掉，才載入其他程式")
+        self.assertIn('data-runaway="1"', self.pages["runaway/"])
+        self.assertNotIn("data-runaway", self.pages[""])  # 首頁預設還是自動觀賞
+        self.assertIn("runaway/", self.pages["privacy/"] + self.pages["about/"])
+        self.assertIn("綽號", self.pages["privacy/"])
+        self.assertIn("icknames", self.pages["en/privacy/"])
+
     def test_versioned_assets(self):
         for path in ("dca/", "en/dca/", "en/limit/", "hours/", "en/ride/2020-covid-crash/", "en/theme/semiconductor/"):
             for url in re.findall(r'(?:href|src)="([^"]+\.(?:css|js)[^"]*)"', self.pages[path]):

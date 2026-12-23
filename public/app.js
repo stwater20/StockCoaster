@@ -1,6 +1,6 @@
-import { isUS, PRESETS, US_PRESETS, KNOWN, RANGES, loadStock, loadPair, loadRides, loadNames, resolveDates, spanDays } from './data.js';
+import { isUS, ymd, PRESETS, US_PRESETS, KNOWN, RANGES, loadStock, loadPair, loadRides, loadNames, resolveDates, spanDays } from './data.js';
 import { EN, L, LOCALE, UP, DOWN, SDOWN, n } from './i18n.js';
-import { drawCard } from './card.js';
+import { drawCard, drawCrewCard } from './card.js';
 import { puzzle, disguise, record, guess, marks, hint, NAME, TRIES } from './daily.js';
 import { drawBackground } from './bg.js';
 import { SCENES, autoMap } from './scenes.js';
@@ -8,6 +8,7 @@ import { placeItems, collide, drawItems, popText, drawFloats, JUMP_V, JUMP_G } f
 import { LINKS, drawTemple, drawStore, drawBoba, drawLanterns, drawGacha, drawParking, drawNoodle, drawGas, drawBillboard } from './taiwan.js';
 import { createStreet, updateStreet, drawBackdrop, drawRoad } from './street.js';
 import { predict } from './ai.js';
+import { party, ticket, initParty, refreshLink, greeting, inviteURL, share, startRun, when, left, due, eject, rewind, yell, drawFlyers, placeTags, headline as crewHeadline, boardHTML, resultText, cardRows, reroll, esc } from './runaway.js';
 import { ACHIEVEMENTS, store } from './achievements.js';
 import { Sfx, Music } from './audio.js';
 import { drawText, textWidth, carSprite } from './pixel.js';
@@ -69,7 +70,7 @@ const ENTRY_TITLE = document.title;
 function syncPreviewURL(data) {
   // 預設預覽 2330 不代表使用者點選了個股，保留首頁、分享參數及原本的標題。
   const share = shareURL();
-  const original = share === FIRST_URL;
+  const original = share === FIRST_URL || (ui.mode === 'runaway' && 'runaway' in document.documentElement.dataset);
   const url = original ? ENTRY_URL : share;
   if (location.href !== url) {
     try { history.replaceState(history.state, '', url); } catch { /* file:// 之類 */ }
@@ -88,6 +89,12 @@ let mode = 'menu';
 let track = null;
 let ride = null;
 let previewToken = 0;
+
+// 失速列車頁：預設就是失速模式；拿著車票來的，連股票和期間一起套用
+if ('runaway' in document.documentElement.dataset) {
+  ui.mode = 'runaway';
+  if (ticket?.crew) Object.assign(ui, { code: ticket.code, vs: ticket.vs, range: 'custom', start: ticket.start, end: ticket.end });
+}
 
 // ---------- 主題 ----------
 const THEMES = {
@@ -117,7 +124,8 @@ const cv = $('scene');
 const ctx = cv.getContext('2d');
 let W = 384, Hc = 256, offY = 40;
 function resize() {
-  const ps = Math.max(1, Math.min(innerHeight / (LH + 44), innerWidth / (innerWidth < innerHeight ? 150 : 250)));
+  const long = ride?.run && ride.cars.length > 5; // 手機上車廂多：鏡頭拉遠一點，整列才塞得下
+  const ps = Math.max(1, Math.min(innerHeight / (LH + 44), innerWidth / (innerWidth < innerHeight ? (long ? 200 : 150) : 250)));
   W = Math.ceil(innerWidth / ps);
   Hc = Math.ceil(innerHeight / ps);
   cv.width = W; cv.height = Hc;
@@ -525,6 +533,15 @@ function speedLines(v) {
 
 // ---------- 列車 ----------
 const carAng = Array(12).fill(0);
+const carGap = () => (ride?.run && ride.cars.length > 6 ? 8 : 9.5); // 每節車廂隔幾公尺
+// 長列車發車時，後面幾節還在月台外面：補一段鐵軌
+function drawSiding(camX) {
+  const y = Math.round(track.ys[260] + offY), end = PAD - camX;
+  ctx.fillStyle = TH().support;
+  for (let x = end - 8; x > -14; x -= 14) ctx.fillRect(x, y + 3, 2, offY + GROUND - y - 3);
+  ctx.fillStyle = TH().flat;
+  ctx.fillRect(0, y, Math.max(0, end), 2);
+}
 function drawTrain(camX) {
   const s = ride ? ride.s : track.sStart;
   const me = ui.moon ? '🚀' : ui.pax;
@@ -540,9 +557,11 @@ function drawTrain(camX) {
     ctx.restore();
     if (Math.abs(g[xi] - track.ys[xi]) > 18) drawText(ctx, track.rival.code, px - (textWidth(track.rival.code) >> 1), py + 5, theme === 'dark' ? '#4cc9ff' : '#0a6ab0', 1, TH().labelShadow);
   }
+  const run = ride?.run, gap = carGap();
+  if (run && camX < PAD) drawSiding(camX);
   for (let k = cars.length - 1; k >= 0; k--) {
-    const pax = k === 0 ? me : cars[k];
-    const x = xAtS(Math.max(0, s - k * 9.5));
+    const pax = run ? (run.gone.has(k) ? '' : cars[k]) : k === 0 ? me : cars[k];
+    const x = xAtS(Math.max(0, s - k * gap));
     const xi = Math.round(x);
     const ang = Math.atan2(track.ys[Math.min(xi + 6, track.worldW - 1)] - track.ys[Math.max(xi - 6, 0)], 12);
     carAng[k] += (ang - carAng[k]) * 0.25; // 角度緩動，不會一格一格抖
@@ -556,7 +575,8 @@ function drawTrain(camX) {
     ctx.rotate(q + (off ? off.rot : 0));
     ctx.drawImage(carSprite(pax, k === 0), -7, -15);
     ctx.restore();
-    if (k === 0) drawBubble(px, py - 27);
+    if (run) run.pos[k] = { x: px, y: py };
+    else if (k === 0) drawBubble(px, py - 27);
   }
 }
 function drawBubble(x, y) {
@@ -761,8 +781,28 @@ function buildMenu() {
   if (ui.range === 'custom') { $('dateRow').classList.remove('hidden'); $('dateStart').value = ui.start; $('dateEnd').value = ui.end; }
   if (!isPreset(ui.code)) $('codeInput').value = ui.code;
   seg('guessSeg', (v) => (ui.guess = v));
-  seg('modeSeg', (v) => (ui.mode = v));
+  seg('modeSeg', (v) => { setMode(v); if (v === 'runaway') $('runCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  initParty({ trip, toast, stock: () => (!track || track.key !== rangeKey() ? `${NAMES[ui.code] || ''} ${ui.code}`.trim() : track.rival ? `${track.data.zhName} vs ${track.rival.name}` : track.data.displayName), pax: () => ui.pax, sprite: spriteURL });
+  if (ticket === 'bad') $('crewMsg').textContent = L('😵 這張車票壞掉了，可能連結沒複製完整。請朋友重傳一次，或自己開一班', '😵 This ticket is broken, maybe the link was cut off. Ask for it again, or start your own train');
+  $('runCard').onclick = () => setMode(ui.mode === 'runaway' ? 'auto' : 'runaway');
+  setMode(ui.mode);
   $('btnGo').onclick = startRide;
+}
+function setMode(m) {
+  ui.mode = m;
+  const run = m === 'runaway';
+  [...$('modeSeg').children].forEach((b) => b.classList.toggle('on', b.dataset.v === m));
+  $('crewBox').classList.toggle('hidden', !run);
+  $('runCard').classList.toggle('on', run);
+  $('runCard').setAttribute('aria-expanded', run);
+  $('runCard').querySelector('.d-go').textContent = run ? L('收起', 'Close') : L('揪團', 'Invite');
+  $('btnGo').textContent = run ? L('🚨 失速發車！', '🚨 Let it run!') : L('發車！', 'Ride!');
+}
+// 拿著車票來的人：標題寫是誰揪的；換成別檔股票就還原
+const heads = ['#menu h1', '#menu .sub'].map((q) => document.querySelector(q)), headText = heads.map((h) => h.textContent);
+function greet() {
+  const hi = onTicket() && greeting();
+  heads.forEach((h, i) => { h.textContent = hi ? [hi.title, hi.sub][i] : headText[i]; });
 }
 function pickPeriod(r) {
   setVs('');
@@ -818,6 +858,8 @@ async function preview() {
     track.key = rangeKey();
     syncPreviewURL(d);
     syncLang();
+    refreshLink();
+    greet();
     const r = d.points[d.points.length - 1].c / d.points[0].c - 1;
     const len = L(`${d.points.length} ${d.interval === '1wk' ? '週' : '個交易日'}`, n(d.points.length, d.interval === '1wk' ? 'week' : 'trading day'));
     const old = d.stale ? L(`　⏳ 資料源忙線，先用 ${d.stale} 的資料`, ` ⏳ Source is busy, showing data up to ${d.stale}`) : d.simulated ? L('　⚠️ 本機連不到資料源，這是模擬軌道', ' ⚠️ No data source, this track is simulated') : '';
@@ -955,18 +997,37 @@ $('gpList').onclick = (e) => {
 
 function startMusic() { sfx.init(); music.start(); }
 
+const onTicket = () => !!ticket?.crew && ui.range === 'custom' && ['code', 'vs', 'start', 'end'].every((k) => ui[k] === ticket[k]);
+// 揪團連結要寫死起訖日，朋友哪天打開都是同一段路、同一個結局
+function trip() {
+  if (!track || track.key !== rangeKey()) return null;
+  if (onTicket()) return { code: ticket.code, vs: ticket.vs, start: ticket.start, end: ticket.end }; // 照車票，不管資料源今天更新到哪天
+  const { start, end } = track.data, last = ymd(new Date((track.times[track.N - 1] + 8 * 3600) * 1000));
+  const short = spanDays(start, last) < 14 || (track.weekly && spanDays(start, last) <= 3 * 366); // 截到最後交易日會變太短，或從週線變成日線：保留原本的結束日
+  return { code: track.data.code, vs: track.rival?.code || '', start, end: short ? end : last };
+}
+const limitGap = (chg) => !track.weekly && !track.data.us && Math.abs(chg) > 0.105; // 超過漲跌幅限制 → 除權息、減資等缺口，不算漲跌停
+
 function beginRide() {
+  const run = ui.mode === 'runaway' && !track.data.mystery ? startRun(track.closes.slice(0, track.N), limitGap, track.weekly) : null;
   ride = {
+    run,
     s: track.sStart, v: 6, day: -99, paused: false, pauses: 0, t: 0,
     runMax: track.closes[0], maxDD: 0, highs: 0, screams: 0, topV: 0, maxG: 1, minG: 1,
     bestDay: 0, worstDay: 0, g: 1, scream: 0, lastSay: 0, inFuture: false, newAch: [], lastBoom: 0,
     bubble: null,
-    cars: Array(3).fill(ui.moon ? '🚀' : ui.pax),
+    cars: run ? run.cars : Array(3).fill(ui.moon ? '🚀' : ui.pax),
     // 遊戲模式
     game: ui.mode === 'game' && !track.data.mystery, items: ui.mode === 'game' && !track.data.mystery ? placeItems(track) : [],
     score: 0, hearts: 3, combo: 0, maxCombo: 0, lastCoin: -9, coins: 0, hits: 0, jumpH: 0, jumpV: 0, jumps: 2, inv: 0,
   };
   mode = 'ride';
+  resize();
+  music.setRate(1);
+  $('alarm').classList.add('hidden');
+  $('crewCard').classList.toggle('hidden', !run);
+  document.body.classList.toggle('runaway', !!run);
+  if (run) updateCrewHUD();
   clearInterval(endTimer);
   $('endChoice').classList.add('hidden');
   $('guessPanel').classList.add('hidden');
@@ -991,10 +1052,47 @@ function beginRide() {
     $('btnGuess').onclick = () => openGuess(false);
     return say(L('🕵️ 名字和日期都遮起來了，起點當作 100。看走勢猜猜是哪一檔！', '🕵️ Name and dates are hidden, and the start is set to 100. Which stock is it?'), 4500, true);
   }
+  if (run) {
+    if (track.rival) ride.lead = 0;
+    return say(run.solo ? L('🚨 你和四個路人上車了，看誰撐到最後。點畫面可以幫忙尖叫', '🚨 You and four strangers are on board. Who lasts longest? Tap to scream') : L(`🚨 ${run.people[0].n}的失速列車，第 ${run.round} 班發車！點畫面可以一起尖叫`, `🚨 ${run.people[0].n}'s runaway train, run ${run.round}! Tap to scream together`), 4200, true);
+  }
   if (track.rival) { ride.lead = 0; unlock('duel'); say(L(`⚔️ ${track.data.zhName} vs ${track.rival.name}，同一天出發！藍色虛線是對手的路線${ride.game ? '。點畫面跳躍，吃金幣、躲炸彈' : ''}`,
     `⚔️ ${track.data.zhName} vs ${track.rival.name}, leaving on the same day! The blue dashed line is the rival${ride.game ? '. Tap to jump, grab coins, dodge bombs' : ''}`), 3600, true); }
   else if (ride.game) say(L('🎮 點畫面／空白鍵跳躍（可二段跳）：吃 🪙 金幣和 🧧 紅包，跳過 💣 利空炸彈！', '🎮 Tap or press space to jump (twice for a double jump). Grab 🪙 coins and 🧧 red envelopes, clear the 💣 bad-news bombs!'), 4500, true);
   else say(L(`🎢 ${track.data.displayName}，${fmtDate(track.times[0])} 出發！點下方小地圖可以跳到任一天`, `🎢 ${track.data.displayName} departs ${fmtDate(track.times[0])}! Tap the minimap to jump to any day`), 3200, true);
+}
+
+// ---------- 失速列車 ----------
+const rush = () => (ride.run?.snapped ? 1 + 1.4 * clamp((ride.s - track.sStart) / (track.sEnd - track.sStart), 0, 1) : 1); // 煞車壞掉以後越跑越快
+function updateCrewHUD() {
+  const { run } = ride;
+  $('crewCard').textContent = L(`👥 車上剩 ${left(run)}／${run.people.length} 人`, `👥 ${left(run)} of ${run.people.length} on board`);
+}
+function runStep() {
+  const { run } = ride, x = xAtS(ride.s), day = dayAtX(x), name = (k) => run.people[k].n;
+  if (!run.snapped && day > Math.min(track.N * 0.04, (run.out[0]?.day ?? 99) - 3)) {
+    run.snapped = true;
+    $('alarm').classList.remove('hidden');
+    sfx.siren();
+    yell(run); yell(run);
+    say(L('💥 喀！煞車把手斷了……司機：「沒差，反正也沒在用」', '💥 Snap! The brake handle came off. Driver: "Never used it anyway"'), 3600, true);
+  }
+  if (run.snapped) {
+    music.setRate(1 + 0.3 * (rush() - 1));
+    if (Math.random() < 0.5) parts.push({ x: x - 4 - Math.random() * 10, y: yAtX(x) + 1, vx: -30 - Math.random() * 40, vy: -20 - Math.random() * 30, life: 0, max: 0.4, col: Math.random() < 0.5 ? '#ffd23f' : '#ff8a1f', g: 140 });
+  }
+  for (const f of due(run, day)) {
+    eject(run, f);
+    run.slow = 0.9;
+    updateCrewHUD();
+    sfx.scream(1.2); sfx.hop();
+    yell(run); if (run.people.length > 5) yell(run);
+    const why = when(run, f, dayText);
+    say(f === run.out.at(-1) ? L(`🏆 ${name(f.who)}也飛了，只剩${run.stay.map(name).join('、')}還在車上！`, `🏆 ${name(f.who)} is gone too. ${run.stay.map(name).join(', ')} still on board!`)
+      : f.who === 0 ? L(`🪂 司機${name(0)}被甩飛了！現在這班車沒人在開（${why}）`, `🪂 ${name(0)} was driving, and just flew off! (${why})`)
+        : f.who === run.payer && run.pay ? L(`🪂 ${name(f.who)}第一個被甩飛！${run.pay.ico} ${run.pay.name}（${why}）`, `🪂 ${name(f.who)} flies off first and ${run.pay.name} ${run.pay.ico} (${why})`)
+          : L(`🪂 ${name(f.who)}被甩飛了！${why}`, `🪂 There goes ${name(f.who)}! (${why})`), 3200, true);
+  }
 }
 
 function updateScoreHUD() {
@@ -1127,7 +1225,7 @@ function onNewDay(d) {
     }
     return;
   }
-  const gap = !weekly && !us && Math.abs(chg) > 0.105; // 超過漲跌幅限制 → 除權息、減資等缺口，不算漲跌停
+  const gap = limitGap(chg);
   if (!weekly && !gap) {
     if (chg <= -0.05) unlock('drop5');
     if (!us && chg <= -0.095) unlock('limitdown');
@@ -1148,13 +1246,13 @@ function onNewDay(d) {
         firework(x + 30 + Math.random() * 60, Math.max(12, y - 40 - Math.random() * 30));
         sfx.boom();
       }
-      if (ride.highs % 2 === 0 && ride.cars.length < 10) addCar();
+      if (!ride.run && ride.highs % 2 === 0 && ride.cars.length < 10) addCar();
       else if (ride.highs === 1 || ride.highs % 8 === 0) say(L(`🎆 創區間新高 ${fmtP(price)}！第 ${ride.highs} 次`, `🎆 New high at ${fmtP(price)}! That is number ${ride.highs}`));
     }
   }
   ride.maxDD = Math.min(ride.maxDD, price / ride.runMax - 1);
 
-  if (!gap && chg <= (weekly ? -0.06 : -0.03) && ride.cars.length > 1) dropCar(chg);
+  if (!ride.run && !gap && chg <= (weekly ? -0.06 : -0.03) && ride.cars.length > 1) dropCar(chg);
   const ahead = Math.min(N - 1, dd + 6);
   const fwd = closes[ahead] / price - 1;
   const u = weekly ? L('週', 'week') : L('日', 'day');
@@ -1236,12 +1334,13 @@ function step(dt) {
     const vmin = ui.moon ? 16 : 12;
     ride.lifting = false;
     if (ride.v < vmin && sin > -0.05) { ride.v = vmin; ride.lifting = sin > 0.08; }
-    if (ride.s > track.sEnd) ride.v = Math.max(0, ride.v - 12 * h);
+    if (ride.s > track.sEnd && !ride.run) ride.v = Math.max(0, ride.v - 12 * h); // 失速列車沒有煞車
     ride.v = clamp(ride.v, 0, 58);
     ride.s += ride.v * h;
   }
   ride.t += dt;
   if (ride.game) { gameStep(dt); if (mode !== 'ride') return; }
+  if (ride.run) runStep();
 
   // G 力：cosθ + v²κ/g
   const cos = 1 / Math.hypot(1, h1);
@@ -1250,9 +1349,9 @@ function step(dt) {
   ride.g += (gNow - ride.g) * Math.min(1, dt * 6);
   ride.maxG = Math.max(ride.maxG, ride.g);
   ride.minG = Math.min(ride.minG, ride.g);
-  const kmh = ride.v * 3.6;
+  const kmh = ride.v * 3.6 * rush();
   ride.topV = Math.max(ride.topV, kmh);
-  if (kmh > 100) unlock('speed');
+  if (ride.v * 3.6 > 100) unlock('speed');
   if (ride.g > 3.5) unlock('gforce');
   if (ride.g < 0) unlock('float');
 
@@ -1286,6 +1385,7 @@ let endTimer = 0;
 function arriveEnd() {
   if (masked()) { ride.v = 0; ride.bubble = '?'; return openGuess(true); }
   mode = 'ending';
+  if (ride.run) return startOutro('fly'); // 沒有煞車，直接衝出去
   ride.v = 0; ride.bubble = '?';
   sfx.silence();
   const auto = !ride.game;
@@ -1308,7 +1408,8 @@ function startOutro(kind) {
   mode = 'outro';
   ride.outro = { kind, t: 0, next: 0, boomed: false };
   ride.bubble = kind === 'fly' ? '$' : '!!';
-  if (kind === 'fly') { unlock('liftoff'); say(L('🚀 點火！整列車直接衝出軌道，飛向外太空！', '🚀 Ignition! The whole train leaves the rails for outer space!'), 2500, true); sfx.chime(); }
+  if (ride.run) { sfx.silence(); $('alarm').classList.add('hidden'); say(L(`🚨 停不下來！${left(ride.run) > 1 ? '剩下的人' : ride.run.people[ride.run.stay[0]].n}跟著列車衝出終點了！`, '🚨 It will not stop! The train shoots straight past the finish!'), 2500, true); sfx.scream(1.2); }
+  else if (kind === 'fly') { unlock('liftoff'); say(L('🚀 點火！整列車直接衝出軌道，飛向外太空！', '🚀 Ignition! The whole train leaves the rails for outer space!'), 2500, true); sfx.chime(); }
   else { unlock('freefall'); say(L('🕳️ 軌道斷了！全車一起自由落體——啊啊啊啊！', '🕳️ The track is gone! Everybody falls. Aaaaah!'), 2500, true); sfx.scream(1.2); }
 }
 function outroStep(dt) {
@@ -1353,6 +1454,7 @@ function jumpToDay(d) {
   ride.day = d - 1;
   ride.runMax = Math.max(...closes.slice(0, Math.min(d, N - 1) + 1));
   ride.inFuture = d >= N ? ride.inFuture : false;
+  if (ride.run) { rewind(ride.run, d); updateCrewHUD(); }
   fallen.length = 0;
   ride.jumped = true;
   unlock('timewarp');
@@ -1401,6 +1503,12 @@ function finishRide(gameOver = false) {
   if (gameOver) return showSummary({ gameOver, ret, bonus, best, isBest });
   store.addRide();
   unlock('first');
+  if (ride.run) {
+    unlock('runaway');
+    if (party.crew.length >= 5) unlock('fullcrew');
+    if (ride.run.stay.includes(ride.run.me)) unlock('laststand');
+    if (ride.run.out[0]?.who === ride.run.me) unlock('firstfly');
+  }
   if (data.code === '2330') unlock('tsmc');
   if (data.code === '0050') unlock('etf50');
   if (!isPreset(data.code)) unlock('custom');
@@ -1437,7 +1545,7 @@ function showSummary({ gameOver, ret, bonus, best, isBest }) {
   const rv = track.rival && { ...track.rival, ...periodStats(track.rival.closes, track.weekly, isUS(track.rival.code)) };
   const vsWin = rv && Math.round(ret * 1000) - Math.round(rv.ret * 1000); // 以顯示的小數一位為準
   const headline = rv && (vsWin === 0 ? L('平手！', 'A tie!') : `${vsWin > 0 ? track.data.zhName : rv.name}${L('贏了 ', ' wins by ')}${(Math.abs(vsWin) / 10).toFixed(1)}${L(' 個百分點', ' points')}`);
-  const { N, data, pred } = track;
+  const { N, data, pred } = track, { run } = ride;
   const wk = track.weekly, unit = wk ? '週' : '日';
   const called = ui.guess === 'up' ? L('漲上去', 'up') : L('跌下來', 'down');
   const g = ride.guessResult;
@@ -1456,9 +1564,9 @@ function showSummary({ gameOver, ret, bonus, best, isBest }) {
     </div><div class="muted">${L('每天午夜 12 點換新題，全站同一題。', 'A new puzzle every day at midnight Taipei time. Everyone gets the same one.')}</div>` : ui.guess === 'skip' ? L('這趟沒有猜，純坐。', 'No guess this time, just the ride.')
     : g ? L(`✅ 你猜「${called}」—— 猜對了！累積猜對 ${store.state.correct} 次`, `✅ You called it: ${called}! Correct guesses so far: ${store.state.correct}`) : L(`❌ 你猜「${called}」—— 市場不同意，下次再來。`, `❌ You said ${called}. The market disagreed. Next time!`);
   $('summary').innerHTML = `
-    <h2>${gameOver ? L('出軌了！💥 Game Over', 'Derailed! 💥 Game over') : my ? (rec.win ? L(`🎉 猜中了，就是${data.zhName}！`, `🎉 Solved! It was ${data.zhName}`) : L(`🫠 答案是${data.zhName}`, `🫠 It was ${data.zhName}`)) : rv ? '⚔️ ' + headline : ret >= 0 ? L('抵達終點！這趟有賺 🎉', 'You made it, and in profit 🎉') : L('抵達終點……這趟被套 🫠', 'You made it… but underwater 🫠')}</h2>
-    <div class="muted">${data.displayName} · ${fmtDate(track.times[0])} → ${fmtDate(track.times[N - 1])}${data.simulated ? L(' · 模擬資料', ' · simulated data') : ''}${ride.outro ? (ride.outro.kind === 'fly' ? L(' · 🚀 最後一飛衝天', ' · 🚀 blasted off') : L(' · 🕳️ 最後直接掉下去', ' · 🕳️ fell into the void')) : ''}</div>
-    ${gameBox}${my ? guessLine : ''}
+    <h2>${run ? esc(crewHeadline(run)) : gameOver ? L('出軌了！💥 Game Over', 'Derailed! 💥 Game over') : my ? (rec.win ? L(`🎉 猜中了，就是${data.zhName}！`, `🎉 Solved! It was ${data.zhName}`) : L(`🫠 答案是${data.zhName}`, `🫠 It was ${data.zhName}`)) : rv ? '⚔️ ' + headline : ret >= 0 ? L('抵達終點！這趟有賺 🎉', 'You made it, and in profit 🎉') : L('抵達終點……這趟被套 🫠', 'You made it… but underwater 🫠')}</h2>
+    <div class="muted">${data.displayName} · ${fmtDate(track.times[0])} → ${fmtDate(track.times[N - 1])}${data.simulated ? L(' · 模擬資料', ' · simulated data') : ''}${run ? L(` · 第 ${run.round} 班`, ` · run ${run.round}`) : ride.outro ? (ride.outro.kind === 'fly' ? L(' · 🚀 最後一飛衝天', ' · 🚀 blasted off') : L(' · 🕳️ 最後直接掉下去', ' · 🕳️ fell into the void')) : ''}</div>
+    ${gameBox}${my ? guessLine : ''}${run ? `${boardHTML(run, dayText, spriteURL)}<div class="muted">${L(`名次怎麼來的：這段期間跌最慘的${wk ? '幾週' : '幾天'}，每${wk ? '週' : '天'}甩飛一個人；誰先飛由這張車票抽籤決定。同一條連結不管誰打開，結果都一樣。`, `How it works: one passenger is thrown off on each of the worst ${wk ? 'weeks' : 'days'} of this period, in an order drawn from the ticket. Everyone who opens the same link sees the same result.`)}</div>` : ''}
     ${rv ? `<div class="vsbox">${[[data.zhName, data.code, st, vsWin > 0], [rv.name, rv.code, rv, vsWin < 0]].map(([n, c, x, w]) => `<div class="${w ? 'win' : ''}"><span>${w ? '🏆 ' : ''}${n} <small>${c}</small></span><b class="${cls(x.ret)}">${fmtPct(x.ret, 1)}</b><small>${L('最大回檔', 'Max drawdown')} ${fmtPct(x.mdd, 1)}</small></div>`).join('')}</div>
     <div class="muted">${L(`兩檔都把股利加回去算（還原權息），未扣手續費和稅。${data.fx ? '台股用台幣、美股用美元計算，沒有換匯。' : ''}過去表現不代表未來。`, `Dividends are added back for both; fees and taxes are not deducted. ${data.fx ? 'Each stock is measured in its own currency, with no conversion. ' : ''}Past performance does not predict the future.`)}</div>` : ''}
     ${sparkline()}
@@ -1473,19 +1581,23 @@ function showSummary({ gameOver, ret, bonus, best, isBest }) {
       <div class="stat"><span>${L('G 力範圍', 'G-force range')}</span><b>${ride.minG.toFixed(1)} ~ ${ride.maxG.toFixed(1)}</b></div>
       <div class="stat"><span>${L('搭乘時間', 'Ride time')}</span><b>${ride.t.toFixed(0)} ${L('秒', 's')}</b></div>
     </div>
-    ${my ? '' : `<div>${guessLine}</div>
+    ${my || run ? '' : `<div>${guessLine}</div>
     <div class="verdict"><b>${L('AI 走勢推演', 'AI projection')}${L('・', ': ')}${pred.stance}</b>${L('：', ', ')}${L(`${pred.horizon} ${wk ? '週' : '個交易日'}後中位數`, `median in ${pred.horizon} ${wk ? 'weeks' : 'trading days'}`)} <b class="${cls(pred.median - pred.last)}">${fmtP(pred.median)}${L('（', ' (')}${fmtPct(pred.median / pred.last - 1, 1)}${L('）', ')')}</b>${L('，', ', ')}
       ${L('上漲機率', 'chance up')} ${(pred.pUp * 100).toFixed(0)}%${L('，80% 區間', ', 80% range')} ${fmtP(pred.p10)} ~ ${fmtP(pred.p90)}${L('。', '.')}<br>${pred.read}</div>`}
     ${ride.newAch.length ? `<div class="muted" style="margin-top:10px">${L('這趟解鎖的成就', 'Unlocked on this ride')}</div><div class="newach">${ride.newAch.map((a) => `<div><span class="gicon sm">${a.ico}</span>${a.name}</div>`).join('')}</div>` : ''}
-    <div class="btnrow">${my ? `<button class="primary" id="shareBtn"><svg><use href="#i-share"/></svg> ${L('分享戰績（不爆雷）', 'Share (no spoilers)')}</button><button id="againBtn">${L('看有名字的版本', 'Ride it unmasked')}</button>` : `<button class="primary" id="againBtn">${L('再坐一次', 'Ride again')}</button><button id="shareBtn"><svg><use href="#i-share"/></svg> ${L('分享這趟', 'Share')}</button>`}<button id="cardBtn" class="${my ? 'hidden' : ''}">📸 ${L('成績圖卡', 'Result card')}</button><button id="otherBtn">${L('換一檔', 'Another stock')}</button></div>
+    <div class="btnrow${run ? ' wrap' : ''}">${my ? `<button class="primary" id="shareBtn"><svg><use href="#i-share"/></svg> ${L('分享戰績（不爆雷）', 'Share (no spoilers)')}</button><button id="againBtn">${L('看有名字的版本', 'Ride it unmasked')}</button>` : run ? `<button class="primary" id="shareBtn"><svg><use href="#i-share"/></svg> ${L('分享名次、揪人上車', 'Share and invite')}</button><button id="againBtn">🎲 ${L('再發一班', 'Run it again')}</button>` : `<button class="primary" id="againBtn">${L('再坐一次', 'Ride again')}</button><button id="shareBtn"><svg><use href="#i-share"/></svg> ${L('分享這趟', 'Share')}</button>`}<button id="cardBtn" class="${my ? 'hidden' : ''}">📸 ${L('成績圖卡', 'Result card')}</button><button id="otherBtn">${run ? L('✏️ 改名單', '✏️ Edit crew') : L('換一檔', 'Another stock')}</button></div>
     <div id="cardBox" class="cardbox hidden"></div>
     <a class="promo" href="https://sectools.tw/tools?utm_source=stockcoaster&amp;utm_medium=referral&amp;utm_campaign=summary" target="_blank" rel="noopener"><span class="gicon sm">🧰</span><span>${L('還沒玩夠？<b>SecTools.tw</b> 有火車駕駛、飛行模擬、資安扭蛋機，免費隨點即玩', 'Want more? <b>SecTools.tw</b> has a train simulator, a flight simulator and other free browser games')}</span><svg><use href="#i-arrow"/></svg></a>
     <div class="disclaimer">${L(`股價資料來源：FinMind${data.us && !data.fx ? '（美股）' : `（原始資料：臺灣證券交易所、證券櫃檯買賣中心${data.fx ? '；另含美股' : ''}）`}，可能有延遲。${rv ? '' : '走勢是實際收盤價，已還原分割，不含現金股利和配股。'}AI 走勢推演是統計玩具，純屬娛樂，不構成任何投資建議。`,
     `Price data: FinMind${data.us && !data.fx ? '' : ' (original source: Taiwan Stock Exchange and Taipei Exchange)'}. It may be delayed. ${rv ? '' : 'The track uses actual closing prices adjusted for splits, without cash or stock dividends. '}The AI projection is a statistical toy. Nothing here is investment advice. `)}<a href="${new URL('disclaimer/', APP_ROOT).href}">${L('免責聲明', 'Disclaimer')}</a>${L('・', ' · ')}<a href="${new URL('about/', APP_ROOT).href}">${L('關於本站', 'About')}</a></div>`;
   setTimeout(() => { $('summary').classList.remove('hidden'); document.body.classList.add('summary-open'); $('toasts').innerHTML = ''; $('oracleMini').classList.add('collapsed'); }, 1000);
-  $('againBtn').onclick = my ? () => { goHome(); startDaily(); } : () => { $('summary').classList.add('hidden'); document.body.classList.remove('summary-open'); beginRide(); };
+  $('againBtn').onclick = my ? () => { goHome(); startDaily(); } : () => { $('summary').classList.add('hidden'); document.body.classList.remove('summary-open'); if (run) reroll(); beginRide(); };
   $('otherBtn').onclick = goHome;
   $('shareBtn').onclick = async () => {
+    if (run) {
+      if (!party.crew.length) { goHome(); setMode('runaway'); $('crewMsg').textContent = L('先填你的綽號，再把連結傳給朋友', 'Add your nickname, then send the link to your friends'); $('crewInput').focus(); return; }
+      return share(resultText(run, dayText), inviteURL(), $('shareBtn').parentElement);
+    }
     const url = my ? new URL('daily/', APP_ROOT).href : shareURL();
     const text = my ? L(`🕵️ 每日神秘股 #${my.n}　${rec.win ? rec.wrong.length + 1 : 'X'}/${TRIES}\n${marks(rec)}${rec.streak > 1 ? `\n🔥 連續猜中 ${rec.streak} 天` : ''}\n看走勢猜股票，你猜得到嗎？`,
         `🕵️ Daily Mystery Stock #${my.n} ${rec.win ? rec.wrong.length + 1 : 'X'}/${TRIES}\n${marks(rec)}${rec.streak > 1 ? `\n🔥 ${rec.streak}-day streak` : ''}\nCan you name the stock from its chart?`)
@@ -1502,7 +1614,7 @@ function showSummary({ gameOver, ret, bonus, best, isBest }) {
     const box = $('cardBox');
     if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
     const mddLabel = L('最大回檔', 'Max drawdown');
-    const cv = drawCard({
+    const cv = run ? drawCrewCard({ name: rv ? `${data.zhName} vs ${rv.name}` : data.displayName, period: `${fmtDate(track.times[0])} – ${fmtDate(track.times[N - 1])}`, round: run.round, title: crewHeadline(run), rows: cardRows(run, dayText), closes: track.closes.slice(0, N) }) : drawCard({
       name: rv ? data.zhName : data.displayName, period: `${fmtDate(track.times[0])} – ${fmtDate(track.times[N - 1])}`,
       ret, closes: track.closes.slice(0, N), pax: ui.moon ? '🚀' : ui.pax, headline,
       rival: rv && { name: rv.name, ret: rv.ret, closes: rv.norm.slice(0, N), pax: rv.pax },
@@ -1518,7 +1630,7 @@ function showSummary({ gameOver, ret, bonus, best, isBest }) {
       box.innerHTML = `<img alt="${data.displayName} ${L('成績圖卡', 'result card')}" src="${url}"><div class="btnrow">${canShare ? `<button class="primary" id="cardShare">${L('分享圖卡', 'Share card')}</button>` : ''}<a class="cardsave" href="${url}" download="${file.name}">${L('存成圖片', 'Save image')}</a></div>`;
       box.classList.remove('hidden');
       box.querySelector('img').onload = () => box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      if (canShare) $('cardShare').onclick = () => navigator.share({ files: [file], text: shareURL() }).catch(() => {});
+      if (canShare) $('cardShare').onclick = () => navigator.share({ files: [file], text: run ? inviteURL() || new URL('runaway/', APP_ROOT).href : shareURL() }).catch(() => {});
       unlock('photo');
     }, 'image/png');
   };
@@ -1551,6 +1663,10 @@ function goHome() {
   document.body.classList.remove('summary-open');
   mode = 'menu';
   ride = null;
+  resize();
+  $('tags').replaceChildren();
+  document.body.classList.remove('runaway');
+  $('alarm').classList.add('hidden');
   sfx.silence();
   music.stop();
   $('summary').classList.add('hidden');
@@ -1680,6 +1796,7 @@ cv.addEventListener('click', (e) => {
   if (ride?.game && mode === 'ride') return; // 遊戲中點畫面是跳躍
   const sp = spotAt(e);
   if (sp) window.open(sp.url, '_blank', 'noopener');
+  else if (ride?.run && mode === 'ride' && yell(ride.run)) sfx.blip?.(700 + Math.random() * 500, 480, 0.2, 'sawtooth', 0.04);
 });
 
 // ---------- 主迴圈 ----------
@@ -1687,7 +1804,11 @@ let camX = 0, last = performance.now(), clock = 0;
 function tick(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now; clock += dt;
-  if (mode === 'ride' && track) step(dt * ui.spd);
+  if (mode === 'ride' && track) {
+    const slow = ride.run?.slow > 0; // 有人飛出去時放慢，才看得清楚是誰
+    if (slow && !ride.paused) ride.run.slow -= dt;
+    step(dt * ui.spd * rush() * (slow ? 0.35 : 1));
+  }
   if (mode === 'outro' && ride) outroStep(dt);
 
   if (track) {
@@ -1696,9 +1817,9 @@ function tick(now) {
     if (mode === 'menu') {
       const span = Math.max(0, track.worldW - 2 * PAD - W + 120);
       target = PAD - 60 + (0.5 - 0.5 * Math.cos(clock * 0.06)) * span;
-    } else target = xAtS(ride ? ride.s : track.sStart) - W * 0.35;
+    } else target = xAtS(ride ? ride.s : track.sStart) - (ride?.run ? clamp(((ride.cars.length - 1) * carGap()) / MPP + 26, W * 0.35, W * 0.86) : W * 0.35); // 失速列車：整列都要入鏡
     target = clamp(target, 0, maxCam);
-    camX += (target - camX) * (mode === 'menu' ? 1 : Math.min(1, dt * 6));
+    camX += (target - camX) * (mode === 'menu' ? 1 : Math.min(1, dt * (ride?.run ? 10 * Math.max(1, ui.spd) : 6)));
     if (Math.abs(target - camX) > W) camX = target;
   }
 
@@ -1718,11 +1839,15 @@ function tick(now) {
     drawFallingCars(dt, cx);
     if (ride && ride.items.length) drawItems(ctx, ride.items, cx, offY, W, clock);
     drawTrain(cx);
+    if (ride?.run) {
+      drawFlyers(ctx, ride.run, ride.paused ? 0 : dt, offY + GROUND);
+      placeTags(ride.run, innerWidth / W, dt, mode === 'done');
+    }
     updateParts(dt, cx);
     drawFloats(ctx, cx, offY, dt);
   }
   if (mode !== 'menu' && ride) {
-    if (mode === 'ride') speedLines(ride.v);
+    if (mode === 'ride') speedLines(ride.v * rush());
     const dd = ride.inFuture ? 0 : track.closes[clamp(ride.day, 0, track.N - 1)] / ride.runMax - 1;
     drawRain(dt, mode === 'ride' && dd < -0.15 ? clamp((-dd - 0.15) / 0.15, 0.3, 1) : 0);
     drawMinimap();

@@ -25,7 +25,7 @@ GROUPS = [(name, codes) for name, (_, codes) in zip(D.US_GROUPS, us.GROUPS)]
 MARKET = {"twse": "Taiwan Stock Exchange", "tpex": "Taipei Exchange", "us": "US"}
 SOURCE = "Price data: FinMind (original source for Taiwan stocks: Taiwan Stock Exchange and Taipei Exchange)."
 
-NAV = [("daily/", "Daily puzzle"), ("taiwan/", "Taiwan"), ("us/", "US"), ("ride/", "Rides"), ("vs/", "Compare"), ("dca/", "DCA"), ("learn/", "Learn"), ("about/", "About")]
+NAV = [("daily/", "Daily puzzle"), ("runaway/", "Runaway"), ("taiwan/", "Taiwan"), ("us/", "US"), ("ride/", "Rides"), ("vs/", "Compare"), ("dca/", "DCA"), ("learn/", "Learn"), ("about/", "About")]
 FOOTER = """<p>""" + SOURCE + """ The AI projection is a statistical estimate for entertainment. Nothing here is investment advice.</p>
     <p><a href="{p}about/">About</a> · <a href="{p}disclaimer/">Disclaimer</a> · <a href="{p}privacy/">Privacy</a> · <a href="{alt}" hreflang="zh-Hant" lang="zh-Hant">中文版</a></p>
     <p><a href="{sectools}" target="_blank" rel="noopener">🧰 SecTools.tw</a>: a train simulator, a flight simulator and more free browser games, no sign-up</p>"""
@@ -38,7 +38,7 @@ def curated(code):
 
 @functools.lru_cache(maxsize=1)
 def shared():
-    pages = {"", "about/", "disclaimer/", "privacy/", "learn/", "daily/", "us/", "ride/", "vs/", "theme/", "dca/", "limit/", "hours/", "crashes/"}
+    pages = {"", "about/", "disclaimer/", "privacy/", "learn/", "daily/", "runaway/", "us/", "ride/", "vs/", "theme/", "dca/", "limit/", "hours/", "crashes/"}
     pages |= {f"ride/{r['slug']}/" for r in RIDES} | {f"vs/{p['slug']}/" for p in PAIRS} | {f"theme/{t['slug']}/" for t in THEMES}
     return pages | {f"{c}/" for c in NAMES}
 
@@ -97,6 +97,7 @@ APP_TEXT = [
     ("今天想坐哪一檔？", "Which stock will you ride today?"),
     ("把台股、美股走勢鋪成雲霄飛車：紅漲綠跌、漲停衝天、跌停俯衝。放著自動看很療癒，切到遊戲模式還能邊坐邊撿紅包。", "Real Taiwan and US stock charts, turned into pixel roller coasters. Green climbs, red drops. Sit back and watch, or switch to game mode and grab coins on the way."),
     ("每日神秘股", "Daily mystery stock"), ("遮住名字的真實走勢，坐完猜是哪一檔", "A real chart with the name hidden. Ride it, then guess the stock"), ("開始猜", "Play"),
+    ("失速列車：揪朋友一起坐", "Runaway train: ride with friends"), ("煞車壞了！看誰先被甩飛，第一個請喝珍奶", "The brakes are gone! First one thrown off buys the drinks"), ("揪團</span>", "Invite</span>"),
     ("熱門路線</div>", "Popular rides</div>"), ("🇹🇼 台股", "🇹🇼 Taiwan"), ("🇺🇸 美股", "🇺🇸 US"),
     ("自己挑一檔", "Pick your own"), ('placeholder="輸入代號或名稱，例如 2603、00878" maxlength="20" aria-label="股票代號或名稱"', 'placeholder="Ticker or name, e.g. 2603, MediaTek" maxlength="20" aria-label="Ticker or company name"'),
     ("⚔️ 雙股 PK：同一天出發，看誰跑得遠（可不選）", "⚔️ Head-to-head: same start, who goes further? (optional)"),
@@ -105,7 +106,7 @@ APP_TEXT = [
     ("3 個月</button>", "3 mo</button>"), ("半年</button>", "6 mo</button>"), ("今年</button>", "YTD</button>"), ("1 年</button>", "1 yr</button>"), ("2 年</button>", "2 yr</button>"), ("5 年</button>", "5 yr</button>"), ("10 年</button>", "10 yr</button>"), ("自訂…</button>", "Custom…</button>"),
     ('aria-label="開始日期"', 'aria-label="Start date"'), ('aria-label="結束日期"', 'aria-label="End date"'), ("套用</button>", "Apply</button>"),
     ("誰陪你坐", "Ride with"), ("🗺️ 地圖", "🗺️ Map"), ("模式</div>", "Mode</div>"),
-    ("🎢 自動觀賞：放著看就好", "🎢 Auto: sit back and watch"), ("🎮 遊戲模式：撿紅包、躲炸彈", "🎮 Game: grab coins, dodge bombs"),
+    ("🎢 自動觀賞：放著看就好", "🎢 Auto: sit back and watch"), ("🎮 遊戲模式：撿紅包、躲炸彈", "🎮 Game: grab coins, dodge bombs"), ("🚨 失速列車：看誰先被甩飛", "🚨 Runaway: who flies off first?"),
     ("發車前猜猜看：抵達終點時，股價會比出發時……", "Before you go: will the price end higher or lower?"),
     ("📈 漲上去", "📈 Higher"), ("📉 跌下來", "📉 Lower"), ("🤷 不猜，純坐", "🤷 Just riding"), ("發車！", "Ride!"),
     ("這是什麼？常見問題・熱門路線", "What is this? FAQ and popular rides"),
@@ -159,7 +160,7 @@ def nav_html(p, stocks):
 
 
 TOOLS = [("dca/", "💧 DCA calculator"), ("crashes/", "📉 Every big crash, side by side"), ("hours/", "🕘 Taiwan and US market hours"), ("limit/", "🧮 Taiwan price limit calculator"),
-         ("taiwan/", "🇹🇼 Taiwan stocks by theme"), ("us/", "🇺🇸 US stocks and ETFs"), ("daily/", "🕵️ Daily mystery stock"), ("learn/", "📖 Stock market terms")]
+         ("taiwan/", "🇹🇼 Taiwan stocks by theme"), ("us/", "🇺🇸 US stocks and ETFs"), ("daily/", "🕵️ Daily mystery stock"), ("runaway/", "🚨 Runaway train with friends"), ("learn/", "📖 Stock market terms")]
 
 
 def _tail(p, stocks, code=None):
@@ -287,6 +288,26 @@ def render_daily(tpl, site, stocks):
                 about=about, h1="Daily mystery stock: which one is it?", sub="A real Taiwan stock with its name hidden. One puzzle a day, three tries.", attrs='data-code="2330" data-daily="1"', crumbs=[("Daily mystery stock", "daily/")])
 
 
+RUNAWAY_FAQ = [
+    ("How do I invite friends?", "Add nicknames, press Copy invite link and paste it in your group chat. Friends who open it see everyone on the same train. They can add themselves too, then send the new link back to the group."),
+    ("Who gets thrown off first?", "The game finds the worst days in the period you picked and throws one passenger off on each, until one is left. The dates and losses are real. The order is a draw based on the ticket, so everyone has the same chance."),
+    ("Does everyone see the same result?", "Yes. The passenger list, stock, dates and run number are all in the link, so the same link always ends the same way. Adding a passenger or pressing Run it again reshuffles the order."),
+    ("Do friends show up on my screen when they join?", "Only after they send you their new link. There is no database, so nothing syncs by itself. If two friends joined separately, open one link after the other and the game offers to merge them."),
+    ("Are the nicknames stored?", "Not by us. They are only in the link and in your own browser. Anyone with the link can read them, so use nicknames."),
+    ("Can I ride alone?", "Yes, four strangers will keep you company. One train holds up to ten people."),
+]
+
+
+def render_runaway(tpl, site, stocks):
+    p = app_root(site) + "en/"
+    title, desc = "Runaway Train: Ride a Stock Chart With Friends, Last One On Wins | StockCoaster", "The brakes are gone. Add your friends' nicknames, send one link and see who gets thrown off the stock chart coaster first. Up to 10 people, free, no sign-up."
+    about = ("<h2>No brakes, and your friends are on board</h2><p>Pick a stock, add your friends and put everyone on one roller coaster. Halfway up the brakes fail, the train speeds up, and every big loss in the real price history throws somebody off. They might land in a bubble tea stand or on the tip of Taipei 101.</p>"
+             "<p>It is a quick way to decide who buys the drinks or does the dishes. Pick the forfeit before you leave.</p>" + _qa(RUNAWAY_FAQ, "h3")
+             + "<h3>For a wilder ride</h3><ul><li>Pick a volatile stock or a period with a crash in it.</li><li>More people means more flying. Five or more works best.</li><li>Tap the screen during the ride to make everyone scream.</li></ul>" + nav_html(p, stocks))
+    return _app(tpl, site, "runaway/", stocks, title=title, desc=desc, kw="party game,who pays,random picker game,group game link,stock chart game", ld=[_ld_page(title, desc, f"{site}en/runaway/"), content._faq(RUNAWAY_FAQ)],
+                about=about, h1="Runaway train: who flies off first?", sub="The brakes are gone and your friends are on board. Add nicknames, send the link, and the first one off buys the bubble tea.", attrs='data-code="2330" data-runaway="1"', crumbs=[("Runaway train", "runaway/")])
+
+
 # ---------- 一般內容頁 ----------
 def more(p):
     items = [("", "🎢 Pick any stock and ride"), ("ride/", "🎬 Famous market moments"), ("vs/", "⚔️ Head-to-head"), ("theme/", "🗂️ Themes")] + TOOLS
@@ -390,7 +411,7 @@ def render_about(site, stocks):
              "The goal is simple: make numbers like returns and drawdowns something you can feel.")
         + _sec("How to play", f'<ol><li>Pick a stock or ETF, type any ticker or name, or choose one of the <a href="{p}ride/">famous moments</a>.</li><li>Choose a period from three months to ten years, or set your own dates.</li>'
                "<li>Press Ride. Auto mode just runs. Game mode lets you jump, grab coins and dodge bombs.</li><li>Want to compare two stocks? Add a rival. Both leave on the same day, dividends included.</li>"
-               "<li>Tap the minimap to jump to any day.</li><li>At the end, blast off or drop, then check your results.</li></ol>")
+               "<li>Bring friends: open a <a href='../runaway/'>runaway train</a>, add nicknames and send the link.</li><li>Tap the minimap to jump to any day.</li><li>At the end, blast off or drop, then check your results.</li></ol>")
         + _sec("What you see", "<ul><li><b>Green track</b>: the price rose. <b>Red track</b>: it fell. The Chinese version uses the opposite colors, as is the custom in Taiwan.</li><li><b>Purple track</b>: the AI projection after today. It is simulated, not a real price.</li>"
                "<li><b>Buildings</b>: trading volume that day.</li><li><b>Flags</b>: new highs. <b>More cars</b>: people buying the high. <b>Falling cars</b>: people selling after a drop.</li><li><b>Ex-dividend gaps</b>: labeled, so you do not mistake them for a crash.</li></ul>")
         + _sec("Where the data comes from", SOURCE + " Your browser asks for the stock you pick when you pick it. Prices may be delayed or wrong. The return tables are recalculated after every Taiwan trading day.",
@@ -422,10 +443,12 @@ def render_privacy(site, stocks):
                '<li><b>Cloudflare Web Analytics</b> counts page views, referring sites and loading speed. See the <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare privacy policy</a>.</li></ul>',
                "To avoid being recognized, clear your cookies or use a private window. The game works the same, but achievements and scores will not be kept.",
                "This site carried Google ads until December 23, 2026, and other SecTools.tw sites still do. Your browser may hold cookies from them until you clear your site data.")
-        + _sec("What stays in your browser", "<p>To remember your progress, the site stores the following in your browser's localStorage. It stays on your device:</p><ul><li>achievements, number of rides, correct guesses and which stocks you rode</li><li>high scores in game mode</li><li>daily puzzle results and streak</li>"
+        + _sec("What stays in your browser", "<p>To remember your progress, the site stores the following in your browser's localStorage. It stays on your device:</p><ul><li>achievements, number of rides, correct guesses and which stocks you rode</li><li>high scores in game mode</li><li>daily puzzle results and streak</li><li>nicknames, characters and the forfeit you set on the runaway train</li>"
                "<li>theme and map settings</li><li>prices you have already loaded, so they open faster next time</li></ul>")
         + _sec("Outside services", "<ul><li><b>FinMind</b>: when you pick a stock, your browser asks FinMind's public API for its prices. The request has only the ticker and the dates. As with any connection, FinMind can see your IP address.</li>"
                "<li><b>GitHub Pages and Cloudflare</b> host and speed up the site and may log normal connection details such as IP addresses.</li><li><b>SecTools.tw links</b> carry utm parameters so we know the visit came from StockCoaster.</li></ul>")
+        + _sec("Runaway train invites", "There is no database. Nicknames, characters, the stock and the dates are written into the invite link itself, after the # sign. Anyone with the link can read them, so use nicknames, not real names or phone numbers.",
+               "Browsers do not send the part after # to our host, and the page removes it from the address before the statistics tools load, so they do not receive the nicknames.")
         + _sec("Sharing", "Share buttons use your device's own share menu, copy text or save an image. Result cards are drawn on your device and are not uploaded."))
     return page(site, "privacy/", "Privacy: Cookies, Statistics and What Stays on Your Device", "No account and no ads. Achievements and scores stay in your browser. This page lists the statistics tools, cookies and outside services the site uses.",
                 "privacy,cookies,Google Analytics,StockCoaster", "Privacy", "No account, no ads. Here is what the site stores, what it counts and which services it talks to.", body, "Privacy")
@@ -438,6 +461,7 @@ def pages(tpl, site, stocks):
            "ride/": render_ride_index, "vs/": render_vs_index, "theme/": render_theme_index}
     out = {k: f(site, stocks) for k, f in out.items()}
     out["daily/"] = render_daily(tpl, site, stocks)
+    out["runaway/"] = render_runaway(tpl, site, stocks)
     out |= {f"ride/{r['slug']}/": render_ride(tpl, site, r, stocks) for r in RIDES}
     out |= {f"vs/{x['slug']}/": render_vs(tpl, site, x, stocks) for x in PAIRS}
     out |= {f"theme/{t['slug']}/": render_theme(site, t, stocks) for t in THEMES}

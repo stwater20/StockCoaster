@@ -99,6 +99,7 @@ export class Sfx {
   }
   jump() { this.blip(300, 700, 0.15); }
   coin() { this.blip(990, 1500, 0.09, 'square', 0.08); }
+  siren() { [0, 0.22, 0.44, 0.66].forEach((d, i) => setTimeout(() => this.blip(i % 2 ? 620 : 880, i % 2 ? 600 : 860, 0.2, 'square', 0.06), d * 1000)); }
   hop() { this.blip(500, 250, 0.25, 'triangle', 0.15); }
 
   chime() {
@@ -124,7 +125,7 @@ const MOODS = {
   ai: { bpm: 120, chords: [62, 58, 65, 60], scale: [0, 2, 3, 7, 9, 10], minor: true },
 };
 export class Music {
-  constructor(sfx) { this.sfx = sfx; this.on = true; this.playing = false; this.mood = 'calm'; this.step = 0; this.next = 0; this.seed = 1; }
+  constructor(sfx) { this.sfx = sfx; this.on = true; this.playing = false; this.mood = 'calm'; this.step = 0; this.next = 0; this.seed = 1; this.rate = 1; }
   rnd() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
   // ACE-Step 生成的配樂：依心情在兩首之間交叉淡入；讀不到檔案就用合成器
   useTracks(urls) {
@@ -144,6 +145,7 @@ export class Music {
     for (const [k, a] of Object.entries(this.tracks)) {
       const target = this.playing && this.on && this.sfx.on && k === want ? 0.42 : 0;
       a.volume = Math.max(0, Math.min(1, a.volume + (target - a.volume) * 0.08));
+      if (a.playbackRate !== this.rate) a.playbackRate = this.rate;
       if (target > 0 && a.paused) a.play().catch(() => {});
       if (target === 0 && a.volume < 0.01 && !a.paused) a.pause();
     }
@@ -179,6 +181,7 @@ export class Music {
   }
   toggle() { this.on = !this.on; if (!this.on) this.stop(); return this.on; }
   setMood(m) { if (MOODS[m]) this.mood = m; }
+  setRate(r) { this.rate = Math.round(r * 20) / 20; } // 失速列車：車越快，音樂越趕
   tone(type, f, t, dur, vol, slide) {
     const ctx = this.sfx.ctx, o = ctx.createOscillator(), g = ctx.createGain();
     o.type = type; o.frequency.setValueAtTime(f, t);

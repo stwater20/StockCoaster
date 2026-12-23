@@ -57,7 +57,7 @@ function paint(ctx, rows, pal, ox = 0, oy = 0) {
 }
 
 const cache = new Map();
-// 車廂 + 乘客合成，回傳 14x15 canvas；錨點 (7, 15) = 軌道上
+// 車廂 + 乘客合成，回傳 14x15 canvas；錨點 (7, 15) = 軌道上。pax 是空字串就畫空車廂
 export function carSprite(pax, lead) {
   const key = pax + lead;
   if (cache.has(key)) return cache.get(key);
@@ -65,8 +65,22 @@ export function carSprite(pax, lead) {
   c.width = 14; c.height = 15;
   const x = c.getContext('2d');
   const s = PAX_SPRITES[pax] || PAX_SPRITES['🐻'];
-  paint(x, s.px, s, 3, 0);
+  if (pax) paint(x, s.px, s, 3, 0);
   paint(x, CAR, lead ? { b: '#e83b4e', t: '#ffd23f', d: '#9c1c2c' } : { b: '#ffb020', t: '#fff1a8', d: '#b36b00' }, 0, 8);
+  cache.set(key, c);
+  return c;
+}
+
+// 被甩飛的乘客，可以加降落傘。回傳 13x15 canvas；錨點 (6, 11) = 乘客中心
+const CHUTE = ['....rrwrr....', '..rrrwwwrrr..', '.rrrrwwwrrrr.', 'rrrrwwwwwrrrr', 'r..r..w..r..r', '.k...k.k...k.', '...k.....k...'];
+export function flySprite(pax, chute) {
+  const key = `fly${pax}${chute}`;
+  if (cache.has(key)) return cache.get(key);
+  const c = document.createElement('canvas');
+  c.width = 13; c.height = 15;
+  const x = c.getContext('2d'), s = PAX_SPRITES[pax] || PAX_SPRITES['🐻'];
+  if (chute) paint(x, CHUTE, {});
+  paint(x, s.px, s, 2, 7);
   cache.set(key, c);
   return c;
 }

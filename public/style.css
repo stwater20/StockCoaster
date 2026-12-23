@@ -448,3 +448,59 @@ body.summary-open #guessPanel { display: none; }
   :root[lang="en"] .logo { font-size: 12px; }
 }
 @media (max-width: 370px) { .logo b { display: none; } .hud-price small { display: block; } }
+
+/* ===== 失速列車：揪團 ===== */
+.daily + .daily { margin-top: 8px; }
+.daily.run { border-color: color-mix(in srgb, #ff375f 55%, transparent); background: linear-gradient(120deg, color-mix(in srgb, #ff375f 22%, transparent), color-mix(in srgb, var(--accent) 18%, transparent)); }
+.daily.run .d-go { background: #d92b45; color: #fff; }
+.daily.run.on { border-bottom-left-radius: 0; border-bottom-right-radius: 0; margin-bottom: 0; }
+.crewbox { padding: 4px 14px 12px; border: 1px solid color-mix(in srgb, #ff375f 55%, transparent); border-top: 0; border-radius: 0 0 18px 18px; background: var(--stat); }
+.crewbox .label-row { margin-top: 8px; }
+.linkish { border: 0; background: none; padding: 4px 0; color: var(--muted); font-size: 12.5px; text-decoration: underline; text-align: left; }
+.crew { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.crew li { display: flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px 4px 2px 6px; border-radius: 14px; background: var(--tint); border: 1px solid var(--glass-border); font-size: 14px; }
+.crew li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.crew li em, .ranks em { font-style: normal; font-size: 11px; padding: 1px 6px; border-radius: 99px; background: var(--accent); color: var(--accent-text); white-space: nowrap; }
+.crew .face, .crew .off { flex: none; border: 0; background: none; padding: 2px; color: var(--muted); }
+.crew .off { min-width: 34px; height: 36px; font-size: 17px; line-height: 1; }
+.crew .face img { display: block; width: 28px; height: 30px; image-rendering: pixelated; }
+.crew .npc { padding: 6px 12px; color: var(--muted); border-style: dashed; background: none; font-size: 13px; }
+.crewbox .row input { font-size: 16px; } /* 小於 16px 的話 iPhone 會自動放大畫面 */
+.crewbox .vsrow button { min-height: 44px; font-weight: 700; }
+.crew-msg { margin: 8px 0 0; padding: 6px 10px; border-radius: 10px; font-size: 13px; font-weight: 600; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text); }
+.crew-msg:empty { display: none; }
+.invite { display: flex; gap: 8px; margin-top: 14px; }
+.invite > * { flex: 1; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 12px; border-radius: 14px; border: 0; font-size: 15px; font-weight: 700; text-decoration: none; background: #d92b45; color: #fff; }
+.invite .line { background: #05853a; }
+.linkbox { width: 100%; margin-top: 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--glass-border); background: var(--tint); color: var(--text); font-size: 16px; line-height: 1.5; font-family: inherit; resize: none; user-select: text; -webkit-user-select: text; }
+.crewbox .tiny { margin: 8px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.go-bar .go { transition: background .2s; }
+
+/* 車廂上的名牌、警示燈 */
+#tags { position: absolute; inset: 0; z-index: 0; } /* 名牌不能蓋到資訊面板 */
+#tags span { position: absolute; left: 0; top: 0; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 6px; border-radius: 8px; font-size: 12px; font-weight: 700; line-height: 1.35; will-change: transform;
+  color: #fff; background: rgba(20, 22, 51, .78); }
+#tags .npc { font-weight: 500; opacity: .75; }
+#tags .yell { background: #ffd60a; color: #241400; opacity: 1; z-index: 2; }
+#tags .fly { background: #d92b45; color: #fff; opacity: 1; z-index: 3; }
+#alarm { position: absolute; inset: 0; box-shadow: inset 0 0 110px 10px rgba(255, 45, 70, .55); animation: alarm 2s ease-in-out infinite; }
+@keyframes alarm { 0%, 100% { opacity: .35; } 50% { opacity: .9; } }
+@media (prefers-reduced-motion: reduce) { #alarm { animation: none; opacity: .5; } }
+body.summary-open #tags, body.summary-open #alarm { display: none; }
+@media (min-width: 721px) { body.runaway #toasts { left: auto; right: 16px; top: 206px; align-items: flex-end; } } /* 長列車在左邊，提示改放右邊 */
+[data-runaway] #dailyCard { display: none; }
+
+/* 名次表 */
+.bill { margin: 12px 0 8px; padding: 10px 14px; border-radius: 16px; font-weight: 700; background: color-mix(in srgb, #ff375f 20%, transparent); border: 1px solid color-mix(in srgb, #ff375f 45%, transparent); overflow-wrap: anywhere; }
+.ranks { margin: 10px 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.ranks li { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-radius: 14px; background: var(--stat); border: 1px solid var(--glass-border); }
+.ranks .win { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.ranks .last { border-color: color-mix(in srgb, #ff375f 55%, transparent); }
+.ranks i { flex: none; width: 24px; text-align: center; font-style: normal; font-weight: 800; color: var(--muted); }
+.ranks img { flex: none; width: 28px; height: 30px; image-rendering: pixelated; }
+.ranks div { min-width: 0; overflow-wrap: anywhere; }
+.ranks b { margin-right: 6px; }
+.ranks small { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.btnrow.wrap { flex-wrap: wrap; }
+.btnrow.wrap button { flex: 1 1 auto; white-space: nowrap; }
+.btnrow.wrap .primary { flex-basis: 100%; }

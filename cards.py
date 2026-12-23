@@ -35,7 +35,7 @@ def _sprites():
     with open(os.path.join(seo.PUBLIC, "pixel.js"), encoding="utf-8") as f:
         js = f.read()
     pal = dict(re.findall(r"(\w): '(#\w+)'", re.search(r"const PAL = \{(.*?)\};", js).group(1)))
-    car = re.findall(r"'([^']+)'", re.search(r"const CAR = \[(.*?)\];", js).group(1))
+    car, chute = (re.findall(r"'([^']+)'", re.search(r"const %s = \[(.*?)\];" % k, js).group(1)) for k in ("CAR", "CHUTE"))
 
     def make(pax, lead):
         a, c, px = re.search(r"'%s': \{ a: '(#\w+)', c: '(#\w+)', px: \[(.*?)\]" % pax, js).groups()
@@ -45,14 +45,15 @@ def _sprites():
             for y, row in enumerate(rows):
                 dots += [(ox + x, oy + y, _full({**pal, **extra}[ch])) for x, ch in enumerate(row) if ch != "."]
         return dots
-    return {"lead": make("🐻", True), "car": make("🐻", False), "rival": make("🐸", True)}
+    fly = [(1 + x, y - 7, _full(pal[ch])) for y, row in enumerate(chute) for x, ch in enumerate(row) if ch != "."] + [d for d in make("🧓", False) if d[1] < 8]
+    return {"lead": make("🐻", True), "car": make("🐻", False), "rival": make("🐸", True), "crew": [make(p, not i) for i, p in enumerate("🐻🐱🐸👵🦖🐧")], "fly": fly}
 
 
 def _full(c):
     return "#" + "".join(x * 2 for x in c[1:]) if len(c) == 4 else c
 
 
-def _scene(closes, rival, hot, sprites, colors):
+def _scene(closes, rival, hot, sprites, colors, crew=False):
     from PIL import Image, ImageDraw
     img = Image.new("RGB", (W, H))
     g = ImageDraw.Draw(img)
@@ -102,26 +103,31 @@ def _scene(closes, rival, hot, sprites, colors):
         g.line([(x0 + i, min(ys[i - 1], ys[i])), (x0 + i, max(ys[i - 1], ys[i]) + 1)], fill=colors[0] if ys[i] <= ys[i - 1] else colors[1])
 
     def car(kind, x, y):
-        for dx, dy, col in sprites[kind]:
+        for dx, dy, col in (sprites[kind] if isinstance(kind, str) else sprites["crew"][kind]):
             if 0 <= x - 7 + dx < W and 0 <= y - 14 + dy < H:
                 img.putpixel((x - 7 + dx, y - 14 + dy), tuple(int(col[i:i + 2], 16) for i in (1, 3, 5)))
     back = 0
     if rs:
         car("rival", x1 - 2, rs[-1])
         back = 16 if abs(rs[-1] - ys[-1]) < 16 else 0  # 兩台太近就錯開
-    for k in (2, 1, 0):
+    if crew:  # 失速列車：六個人一起坐，有一個已經飛出去
+        for k in range(5, -1, -1):
+            x = x1 - 2 - k * 15
+            car(k, x, ys[x - x0])
+        car("fly", 100, 70)
+    for k in () if crew else (2, 1, 0):
         x = x1 - 2 - back - k * 15
         car("lead" if k == 0 else "car", x, ys[x - x0])
     return img.resize((W * K, H * K), Image.NEAREST)
 
 
-def draw(closes, title, sub, big="", rival=None, vs=None, abroad=False, _c={}):
+def draw(closes, title, sub, big="", rival=None, vs=None, abroad=False, crew=False, _c={}):
     """vs：(甲, 乙) 時畫成 PK 版，只出題不公布結果。abroad：英文版，綠漲紅跌。"""
     from PIL import ImageDraw, ImageFont
     if not _c:
         _c["font"], _c["sprites"] = _font_file(), _sprites()
     up, down = (DOWN, UP) if abroad else (UP, DOWN)
-    img = _scene(closes, rival, (closes[-1] >= closes[0]) != abroad, _c["sprites"], (up, down))
+    img = _scene(closes, rival, (closes[-1] >= closes[0]) != abroad, _c["sprites"], (up, down), crew)
     g = ImageDraw.Draw(img)
     path, index = _c["font"]
 
@@ -192,6 +198,7 @@ def build(out, stocks, snaps):
         seed = (seed * 1664525 + 1013904223) % 2 ** 32
         wave.append(wave[-1] * (1 + (seed / 2 ** 32 - 0.5) * 0.05 + (0.006 if i < 90 else -0.007 if i < 150 else 0.006)))
     both("daily", wave, zh=("每日神秘股：這是哪一檔？", "真實走勢，名字遮起來。每天一題，三次機會"), foreign=("Which stock is this?", "A real chart with the name hidden. One puzzle a day, three tries"))
+    both("runaway", wave, crew=True, zh=("有人揪你坐失速列車", "煞車壞了，看誰先被甩飛！免註冊，打開就能坐"), foreign=("Runaway train", "Your friends are on board and the brakes are gone"))
     save("en", wave, "Ride stock charts", "Taiwan and US stocks as pixel roller coasters", abroad=True)
     long = [p for _, p in prices.adjusted(snaps["0050"])][::5] if "0050" in snaps else wave
     crash = [p for _, p in prices.price_only(snaps["ride-2020-covid-crash"])] if "ride-2020-covid-crash" in snaps else wave

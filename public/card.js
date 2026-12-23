@@ -51,20 +51,58 @@ function scene(o) {
   return c;
 }
 
+const soft = 'rgba(255,255,255,.72)';
+const writer = (g) => (s, x, y, size, color, weight = 700, align = 'left', max = S - 120) => {
+  g.font = `${weight} ${size}px ${FONT}`; g.fillStyle = color; g.textAlign = align;
+  const w = g.measureText(s).width;
+  if (w > max) g.font = `${weight} ${Math.floor((size * max) / w)}px ${FONT}`; // 長名稱自動縮小，不超出圖卡
+  g.fillText(s, x, y);
+};
+function footer(text) {
+  text('stockcoaster.sectools.tw', 60, 1026, 34, '#ffb020');
+  text(T('歷史走勢回顧，非投資建議', 'Historical prices. Not investment advice'), S - 60, 1026, 26, soft, 500, 'right', 420);
+}
+
+// 失速列車的名次表：最多 10 個人，6 個以上排兩欄
+export function drawCrewCard(o) {
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d'), text = writer(g);
+  g.imageSmoothingEnabled = false;
+  const sky = g.createLinearGradient(0, 0, 0, S);
+  sky.addColorStop(0, '#1a1030'); sky.addColorStop(0.55, '#5a1e3c'); sky.addColorStop(1, '#1a1c3a');
+  g.fillStyle = sky; g.fillRect(0, 0, S, S);
+  // 走勢當背景，淡淡的就好
+  const lo = Math.min(...o.closes), hi = Math.max(...o.closes);
+  g.beginPath();
+  o.closes.forEach((p, i) => g.lineTo((i / (o.closes.length - 1)) * S, 940 - ((p - lo) / (hi - lo || 1)) * 620));
+  g.lineWidth = 8; g.strokeStyle = 'rgba(255,255,255,.1)'; g.stroke();
+  text(T('🚨 失速列車', '🚨 Runaway train'), 60, 96, 38, '#ffb020');
+  text(T(`第 ${o.round} 班`, `Run ${o.round}`), S - 60, 96, 34, soft, 600, 'right', 300);
+  text(o.title, 60, 196, 70, '#fff', 800);
+  text(`${o.name}　${o.period}`, 60, 252, 32, soft, 500);
+  const two = o.rows.length > 5, w = two ? 468 : S - 120, h = two ? 118 : 126;
+  o.rows.forEach((r, i) => {
+    const x = 60 + (two && i >= 5 ? w + 24 : 0), y = 296 + (two ? i % 5 : i) * (h + 12);
+    g.fillStyle = r.rank === 1 ? 'rgba(255,176,32,.28)' : r.pay ? 'rgba(255,90,104,.3)' : 'rgba(255,255,255,.1)';
+    g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, 24) : g.rect(x, y, w, h); g.fill();
+    text(r.rank === 1 ? '🏆' : `${r.rank}`, x + 44, y + h / 2 + 15, 42, '#ffb020', 800, 'center', 60);
+    g.drawImage(carSprite(r.face, r.rank === 1), x + 82, y + h / 2 - 38, 70, 75);
+    const pay = r.pay ? `${r.pay.ico} ${r.pay.name}` : '';
+    text(r.name, x + 172, y + 54, 40, '#fff', 800, 'left', w - 190);
+    text(two && pay ? pay : [r.note, pay].filter(Boolean).join('　'), x + 172, y + 95, 28, soft, 500, 'left', w - 190);
+  });
+  footer(text);
+  return c;
+}
+
 export function drawCard(o) {
   const c = document.createElement('canvas');
   c.width = c.height = S;
-  const g = c.getContext('2d');
+  const g = c.getContext('2d'), text = writer(g);
   g.imageSmoothingEnabled = false;
   g.drawImage(scene(o), 0, 0, L * K, L * K);
   g.textBaseline = 'alphabetic';
-  const text = (s, x, y, size, color, weight = 700, align = 'left', max = S - 120) => {
-    g.font = `${weight} ${size}px ${FONT}`; g.fillStyle = color; g.textAlign = align;
-    const w = g.measureText(s).width;
-    if (w > max) g.font = `${weight} ${Math.floor((size * max) / w)}px ${FONT}`; // 長名稱自動縮小，不超出圖卡
-    g.fillText(s, x, y);
-  };
-  const soft = 'rgba(255,255,255,.72)';
   text(T('股市雲霄飛車', 'StockCoaster'), 60, 92, 34, '#ffb020');
   text(o.period, S - 60, 92, 30, soft, 500, 'right', 520);
   if (o.rival) {
@@ -89,7 +127,6 @@ export function drawCard(o) {
     text(k, x + w / 2, y + 44, 28, soft, 500, 'center', w - 24);
     text(v, x + w / 2, y + 102, 48, col || '#fff', 800, 'center', w - 24);
   });
-  text('stockcoaster.sectools.tw', 60, 1026, 34, '#ffb020');
-  text(T('歷史走勢回顧，非投資建議', 'Historical prices. Not investment advice'), S - 60, 1026, 26, soft, 500, 'right', 420);
+  footer(text);
   return c;
 }

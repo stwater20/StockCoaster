@@ -1,21 +1,22 @@
 // 台灣街景：台北 101、廟宇、便利商店、夜市燈籠、珍奶招牌、扭蛋機、停車場（畫在世界畫布上）
+import { L } from './i18n.js';
 import { drawText } from './pixel.js';
 
 export const LINKS = {
-  train: { url: 'https://train.sectools.tw/?utm_source=stockcoaster&utm_medium=easter_egg', label: '🚆 火車駕駛模擬：花東線、阿里山小火車、台北捷運' },
-  airplane: { url: 'https://airplane.sectools.tw/?utm_source=stockcoaster&utm_medium=easter_egg', label: '✈️ 飛向日本：桃園飛成田的 3D 飛行模擬' },
-  gacha: { url: 'https://gacha-sho.sectools.tw/?utm_source=stockcoaster&utm_medium=easter_egg', label: '🎰 資安扭蛋機：轉一顆認識 9 種攻擊手法' },
-  roadster: { url: 'https://tesla-roadster.sectools.tw/?utm_source=stockcoaster&utm_medium=easter_egg', label: '🏎️ Roadster Rush：飆車閃過三寶' },
-  parking: { url: 'https://car.sectools.tw/?utm_source=stockcoaster&utm_medium=easter_egg', label: '🅿️ 停好停滿：台灣 12 個地獄車位' },
-  taxi: { url: 'https://taxi.sectools.tw/?utm_source=stockcoaster&utm_medium=easter_egg', label: '🚕 計程車跳表估算：邊搭邊算車資' },
-  trash: { url: 'https://tpe-trash-countdown.sectools.tw/?utm_source=stockcoaster&utm_medium=easter_egg', label: '🚛 垃圾車倒數：〈少女的祈禱〉還有幾分鐘到' },
-  temple: { url: 'https://five-hour-temple.sectools.tw/?utm_source=stockcoaster&utm_medium=easter_egg', label: '🏮 五小時宮：求一支籤' },
-  noodle: { url: 'https://beef-noodle-4am.sectools.tw/?utm_source=stockcoaster&utm_medium=easter_egg', label: '🍜 半夜四點牛肉麵：顧火撈麵小遊戲' },
-  oil: { url: 'https://oil-price.sectools.tw/?utm_source=stockcoaster&utm_medium=easter_egg', label: '⛽ 下週油價預測：95／92／98 漲還是跌' },
-  typhoon: { url: 'https://typhoon.sectools.tw/?utm_source=stockcoaster&utm_medium=easter_egg', label: '🌀 颱風假機率計算器：明天放不放？' },
-  dino: { url: 'https://evo.sectools.tw/?utm_source=stockcoaster&utm_medium=easter_egg', label: '🦖 進化狂奔：像素恐龍跑酷' },
-  trend: { url: 'https://trend.sectools.tw/?utm_source=stockcoaster&utm_medium=easter_egg', label: '🔥 台灣即時熱搜：大家現在在搜什麼' },
-  tools: { url: 'https://sectools.tw/tools?utm_source=stockcoaster&utm_medium=easter_egg', label: '🧰 SecTools 神奇無用工具集' },
+  train: { url: L('https://train.sectools.tw/?utm_source=stockcoaster&utm_medium=easter_egg', 'https://train.sectools.tw/en/?utm_source=stockcoaster&utm_medium=easter_egg'), label: L('🚆 火車駕駛模擬：花東線、阿里山小火車、台北捷運', '🚆 Train driving simulator: ride through Taiwan and Japan') },
+  airplane: { url: L('https://airplane.sectools.tw/?utm_source=stockcoaster&utm_medium=easter_egg', 'https://airplane.sectools.tw/en/?utm_source=stockcoaster&utm_medium=easter_egg'), label: L('✈️ 飛向日本：桃園飛成田的 3D 飛行模擬', '✈️ Fly from Taipei to Tokyo in a 3D flight simulator') },
+  gacha: { url: L('https://gacha-sho.sectools.tw/?utm_source=stockcoaster&utm_medium=easter_egg', 'https://gacha-sho.sectools.tw/en/?utm_source=stockcoaster&utm_medium=easter_egg'), label: L('🎰 資安扭蛋機：轉一顆認識 9 種攻擊手法', '🎰 Cyber gacha: turn the knob, learn an attack technique') },
+  roadster: { url: L('https://tesla-roadster.sectools.tw/?utm_source=stockcoaster&utm_medium=easter_egg', 'https://tesla-roadster.sectools.tw/en/?utm_source=stockcoaster&utm_medium=easter_egg'), label: L('🏎️ Roadster Rush：飆車閃過三寶', '🏎️ Roadster Rush: weave through coastal traffic') },
+  parking: { url: 'https://car.sectools.tw/?utm_source=stockcoaster&utm_medium=easter_egg', label: L('🅿️ 停好停滿：台灣 12 個地獄車位', '🅿️ Park it: 12 nightmare parking spots in Taiwan (Chinese)') },
+  taxi: { url: 'https://taxi.sectools.tw/?utm_source=stockcoaster&utm_medium=easter_egg', label: L('🚕 計程車跳表估算：邊搭邊算車資', '🚕 Taiwan taxi fare meter (Chinese)') },
+  trash: { url: 'https://tpe-trash-countdown.sectools.tw/?utm_source=stockcoaster&utm_medium=easter_egg', label: L('🚛 垃圾車倒數：〈少女的祈禱〉還有幾分鐘到', '🚛 Taiwan garbage truck countdown (Chinese)') },
+  temple: { url: L('https://five-hour-temple.sectools.tw/?utm_source=stockcoaster&utm_medium=easter_egg', 'https://five-hour-temple.sectools.tw/en/?utm_source=stockcoaster&utm_medium=easter_egg'), label: L('🏮 五小時宮：求一支籤', '🏮 The Five-Hour Temple: draw a fortune') },
+  noodle: { url: 'https://beef-noodle-4am.sectools.tw/?utm_source=stockcoaster&utm_medium=easter_egg', label: L('🍜 半夜四點牛肉麵：顧火撈麵小遊戲', '🍜 Beef noodles at 4 a.m.: a cooking mini game (Chinese)') },
+  oil: { url: 'https://oil-price.sectools.tw/?utm_source=stockcoaster&utm_medium=easter_egg', label: L('⛽ 下週油價預測：95／92／98 漲還是跌', '⛽ Taiwan fuel price forecast (Chinese)') },
+  typhoon: { url: 'https://typhoon.sectools.tw/?utm_source=stockcoaster&utm_medium=easter_egg', label: L('🌀 颱風假機率計算器：明天放不放？', '🌀 Will there be a typhoon day off? (Chinese)') },
+  dino: { url: 'https://evo.sectools.tw/?utm_source=stockcoaster&utm_medium=easter_egg', label: L('🦖 進化狂奔：像素恐龍跑酷', '🦖 Evo Runner: pixel dinosaur dash (Chinese)') },
+  trend: { url: 'https://trend.sectools.tw/?utm_source=stockcoaster&utm_medium=easter_egg', label: L('🔥 台灣即時熱搜：大家現在在搜什麼', '🔥 What Taiwan is searching for right now (Chinese)') },
+  tools: { url: 'https://sectools.tw/tools?utm_source=stockcoaster&utm_medium=easter_egg', label: L('🧰 SecTools 神奇無用工具集', '🧰 More free tools from SecTools') },
 };
 
 // 台北 101（高度 h，底部中心在 cx, base）

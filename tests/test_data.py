@@ -65,7 +65,8 @@ class DataTest(unittest.TestCase):
                                 for c, n, p in (("2330", "台積電 ", "2,145.00"), ("0050", "元大台灣50", "90.45"), ("030001", "權證", "1.00"), ("9999", "停牌", ""))],
             ("tpex", "daily"): [{"Date": "1151222", "SecuritiesCompanyCode": c, "CompanyName": c, "Close": p, "Change": "-19.00 ", "TradingShares": "10"}
                                 for c, p in (("6488", "550.00"), ("00788B", " ---"))],
-            ("twse", "company"): [{"公司代號": "2330", "公司簡稱": "台積電", "產業別": "24"}, {"公司代號": "1234", "公司簡稱": "黑松", "產業別": "02"}],
+            ("twse", "company"): [{"公司代號": "2330", "公司簡稱": "台積電", "產業別": "24", "英文簡稱": " TSMC　"}, {"公司代號": "1234", "公司簡稱": "黑松", "產業別": "02"}],
+            ("twse", "fund"): [{"基金代號": "0050", "基金英文名稱": "Taiwan  Top 50 ETF"}],
             ("tpex", "company"): [{"SecuritiesCompanyCode": "6488", "CompanyAbbreviation": "環球晶", "SecuritiesIndustryCode": "24"}],
             ("twse", "ex"): [{"Date": "1160107", "Code": "0050", "CashDividend": "", "Exdividend": "息"}],
             ("tpex", "ex"): [{"Date": "1151223", "SecuritiesCompanyCode": "6488", "CashDividend": "0.392000", "StockDividend": "0.000000"}],
@@ -74,8 +75,8 @@ class DataTest(unittest.TestCase):
         with mock.patch.object(official, "rows", lambda m, k: feed[m, k]), mock.patch.object(official, "FEEDS", small), tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(official.daily("twse"), ("20261222", [["0050", "90.45", "-50.0000", "23705"], ["2330", "2145.00", "-50.0000", "23705"]]))
             got = official.stocks()
-            self.assertEqual(got["2330"], {"name": "台積電", "industry": "半導體業", "market": "twse"})
-            self.assertEqual((got["0050"]["industry"], got["1234"]["name"], sorted(got)), ("ETF", "黑松", ["0050", "00788B", "1234", "2330", "6488", "9999"]))
+            self.assertEqual(got["2330"], {"name": "台積電", "industry": "半導體業", "market": "twse", "en": "TSMC"})
+            self.assertEqual((got["0050"]["industry"], got["0050"]["en"], got["1234"]["name"], sorted(got)), ("ETF", "Taiwan Top 50 ETF", "黑松", ["0050", "00788B", "1234", "2330", "6488", "9999"]))
             for _ in range(2):
                 official.save_tw(tmp, "tpex")
             with open(f"{tmp}/tpex/2026/20261222.csv", encoding="utf-8") as f:

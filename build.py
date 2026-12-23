@@ -15,12 +15,17 @@ import time
 
 import cards
 import content
+import en
+import official
 import prices
 import seo
+import tools
 import us
 
 # 模組 import：from './x.js' → from './x.js?v=版本'
 IMPORT_RE = re.compile(r"(from\s+)(['\"])\./([\w-]+\.js)\2")
+# 頁面引用的 css、js：任何一層目錄都要加版本
+ASSET_RE = re.compile(r'((?:href|src)="(?!https?:)[^"?]*?(?:style|page|app|dca|limit|hours)\.(?:css|js))"')
 
 
 def version():
@@ -76,33 +81,42 @@ def main():
 
     stocks = {**seo.load_stocks(refresh=True), **us.STOCKS}
     content.SNAPS = prices.load(stocks) if a.prices else {}
+    if a.prices:
+        try:
+            tools.TWSE_CLOSED.update(official.holidays())
+        except (OSError, ValueError, KeyError) as e:
+            print(f"holidays: 沿用內建清單（{e!r}）")
     seo.CARDS = cards.build(out, stocks, content.SNAPS)
     tpl = seo.read_template()
-    tpl = tpl.replace('href="style.css"', f'href="style.css?v={ver}"').replace('src="app.js"', f'src="app.js?v={ver}"')
-    with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
-        f.write(seo.render(tpl, site, None, stocks))
-    for code in stocks:
-        d = os.path.join(out, code)
-        os.makedirs(d, exist_ok=True)
-        with open(os.path.join(d, "index.html"), "w", encoding="utf-8") as f:
-            f.write(seo.render(tpl, site, code, stocks))
 
-    # 長青內容頁：經典名場面、主題、產業、小教室
-    extras = content.extra_pages(tpl, site, stocks)
-    for path, page in extras.items():
+    def write(path, page):
         d = os.path.join(out, path)
         os.makedirs(d, exist_ok=True)
         with open(os.path.join(d, "index.html"), "w", encoding="utf-8") as f:
-            f.write(page.replace('href="../page.css"', f'href="../page.css?v={ver}"').replace('href="../../page.css"', f'href="../../page.css?v={ver}"'))
-    with open(os.path.join(out, "rides.json"), "w", encoding="utf-8") as f:
-        f.write(content.rides_json())
+            f.write(ASSET_RE.sub(rf'\1?v={ver}"', page))
 
-    # 前端用：代號 → 名稱（自動完成、顯示名稱）
-    with open(os.path.join(out, "stocks.json"), "w", encoding="utf-8") as f:
-        json.dump({c: v["name"] for c, v in stocks.items()}, f, ensure_ascii=False, separators=(",", ":"))
+    write("", seo.render(tpl, site, None, stocks))
+    write("en/", en.render_home(tpl, site, stocks))
+    for code in stocks:
+        write(f"{code}/", seo.render(tpl, site, code, stocks))
+        write(f"en/{code}/", en.render_stock(tpl, site, code, stocks))
+
+    # 長青內容頁：經典名場面、主題、產業、小教室、工具
+    extras, abroad = content.extra_pages(tpl, site, stocks), en.pages(tpl, site, stocks)
+    for path, page in {**extras, **abroad}.items():
+        write(path, page)
+
+    # 前端用：名場面清單、代號 → 名稱（自動完成、顯示名稱）
+    for path, rides, names in (("", content.rides_json(), {c: v["name"] for c, v in stocks.items()}), ("en/", en.rides_json(), {c: en.name(c, stocks) for c in stocks})):
+        with open(os.path.join(out, path, "rides.json"), "w", encoding="utf-8") as f:
+            f.write(rides)
+        with open(os.path.join(out, path, "stocks.json"), "w", encoding="utf-8") as f:
+            json.dump(names, f, ensure_ascii=False, separators=(",", ":"))
 
     today = datetime.date.today().isoformat()
-    urls = [(site, "1.0")] + [(site + p, "0.8" if p.count("/") == 1 or p.startswith(("ride/", "theme/", "vs/")) else "0.5") for p in extras] + [(f"{site}{c}/", "0.9" if c in seo.POPULAR else "0.6") for c in stocks]
+    weight = lambda p: "0.8" if p.count("/") == 1 or p.startswith(("ride/", "theme/", "vs/")) else "0.5"  # noqa: E731
+    urls = [(site, "1.0"), (site + "en/", "1.0")] + [(site + p, weight(p.removeprefix("en/"))) for p in (*extras, *abroad)]
+    urls += [(f"{site}{c}/", "0.9" if c in seo.POPULAR else "0.6") for c in stocks] + [(f"{site}en/{c}/", "0.7") for c in stocks if en.curated(c)]
     with open(os.path.join(out, "sitemap.xml"), "w", encoding="utf-8") as f:
         f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n')
         for u, p in urls:
@@ -119,7 +133,8 @@ def main():
 <a id="home" href="%s">回到股市雲霄飛車首頁</a>
 <script>
 const home = new URL(document.getElementById('home').href);
-const path = location.pathname.startsWith(home.pathname) ? location.pathname.slice(home.pathname.length) : '';
+let path = location.pathname.startsWith(home.pathname) ? location.pathname.slice(home.pathname.length) : '';
+if (/^en(\/|$)/.test(path)) { path = path.slice(3); home.pathname += 'en/'; } // 英文版
 const match = path.match(/^(?:\d[A-Z0-9]{3,5}\/)?(\d[A-Z0-9]{3,5})\/?$/i);
 const abroad = path.match(/^([A-Za-z]{1,5}(?:[-.][A-Za-z])?)\/?$/); // 美股：/aapl/、/BRK.B/
 const ticker = abroad && abroad[1].toUpperCase().replace('.', '-');

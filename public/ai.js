@@ -1,5 +1,7 @@
 // AI 走勢推演：技術指標 + 蒙地卡羅模擬的統計模型。純屬娛樂，不構成投資建議。
 
+import { L } from './i18n.js';
+
 const mean = (a) => a.reduce((s, x) => s + x, 0) / a.length;
 const sma = (a, n) => mean(a.slice(-n));
 
@@ -82,21 +84,22 @@ export function predict(points, horizon = 30, nPaths = 600) {
 
   // 訊號：短、白話、不賣弄
   const signals = [
-    { k: '均線', v: ma20 > ma60 ? '多頭排列' : '空頭排列', tone: ma20 > ma60 ? 1 : -1 },
-    { k: 'RSI', v: `${r14.toFixed(0)}・${r14 > 70 ? '過熱' : r14 < 30 ? '超賣' : '中性'}`, tone: r14 > 70 ? -1 : r14 < 30 ? 1 : 0 },
-    { k: '近月動能', v: `${mom >= 0 ? '+' : ''}${(mom * 100).toFixed(1)}%`, tone: Math.sign(mom) },
-    { k: '年化波動', v: `${(annVol * 100).toFixed(0)}%`, tone: 0 },
+    { k: L('均線', 'Moving avg'), v: ma20 > ma60 ? L('多頭排列', 'bullish') : L('空頭排列', 'bearish'), tone: ma20 > ma60 ? 1 : -1 },
+    { k: 'RSI', v: `${r14.toFixed(0)}${L('・', ', ')}${r14 > 70 ? L('過熱', 'overbought') : r14 < 30 ? L('超賣', 'oversold') : L('中性', 'neutral')}`, tone: r14 > 70 ? -1 : r14 < 30 ? 1 : 0 },
+    { k: L('近月動能', '1-month momentum'), v: `${mom >= 0 ? '+' : ''}${(mom * 100).toFixed(1)}%`, tone: Math.sign(mom) },
+    { k: L('年化波動', 'Volatility / yr'), v: `${(annVol * 100).toFixed(0)}%`, tone: 0 },
   ];
-  const stance = pUp >= 0.55 ? '偏多' : pUp <= 0.45 ? '偏空' : '中性';
+  const tone = pUp >= 0.55 ? 1 : pUp <= 0.45 ? -1 : 0;
+  const stance = tone > 0 ? L('偏多', 'Leaning up') : tone < 0 ? L('偏空', 'Leaning down') : L('中性', 'Neutral');
   let read;
-  if (width > 0.35) read = `波動很大，80% 區間寬達 ${(width * 100).toFixed(0)}%，看區間比看方向實際。`;
-  else if (stance === '偏多') read = ma20 > ma60 ? '均線與動能同向偏多，模擬多數收在今天之上。' : '模擬略偏多，但均線還沒翻多，訊號不太一致。';
-  else if (stance === '偏空') read = ma20 < ma60 ? '均線與動能偏弱，模擬多數收在今天之下。' : '模擬略偏空，但均線仍是多頭排列，訊號分歧。';
-  else read = '多空訊號互相抵銷，方向接近五五波。';
+  if (width > 0.35) read = L(`波動很大，80% 區間寬達 ${(width * 100).toFixed(0)}%，看區間比看方向實際。`, `Very volatile: the 80% range spans ${(width * 100).toFixed(0)}%, so the range tells you more than the direction.`);
+  else if (tone > 0) read = ma20 > ma60 ? L('均線與動能同向偏多，模擬多數收在今天之上。', 'Moving averages and momentum both point up, and most simulations end above today.') : L('模擬略偏多，但均線還沒翻多，訊號不太一致。', 'Simulations lean up, but the moving averages have not turned yet. Mixed signals.');
+  else if (tone < 0) read = ma20 < ma60 ? L('均線與動能偏弱，模擬多數收在今天之下。', 'Moving averages and momentum are weak, and most simulations end below today.') : L('模擬略偏空，但均線仍是多頭排列，訊號分歧。', 'Simulations lean down, but the moving averages still look bullish. Mixed signals.');
+  else read = L('多空訊號互相抵銷，方向接近五五波。', 'Signals cancel out. It is close to a coin flip.');
 
   return {
     horizon, sigma, pUp, last,
     median: med, p10: bands.p10[horizon], p90: bands.p90[horizon],
-    bands, path: best, signals, stance, read, annVol,
+    bands, path: best, signals, tone, stance, read, annVol,
   };
 }

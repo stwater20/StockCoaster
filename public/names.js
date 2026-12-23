@@ -1,0 +1,20 @@
+// 台股的英文名稱（en.py 也讀這份）。沒列到的公司用官方開放資料裡的英文簡稱。
+export const EN_NAMES = {
+  '2330': 'TSMC', '2317': 'Foxconn', '2454': 'MediaTek', '2382': 'Quanta', '2308': 'Delta Electronics', '3711': 'ASE Technology',
+  '2303': 'UMC', '3231': 'Wistron', '2357': 'ASUS', '2376': 'Gigabyte', '2356': 'Inventec', '6669': 'Wiwynn', '3017': 'AVC', '3324': 'Auras',
+  '5274': 'ASPEED', '3661': 'Alchip', '3443': 'GUC', '3529': 'eMemory', '2345': 'Accton', '2368': 'Gold Circuit', '2383': 'Elite Material',
+  '2379': 'Realtek', '3034': 'Novatek', '5347': 'Vanguard Semi (VIS)', '6770': 'Powerchip (PSMC)', '6488': 'GlobalWafers', '8299': 'Phison',
+  '2408': 'Nanya Technology', '2344': 'Winbond', '3008': 'Largan',
+  '2603': 'Evergreen Marine', '2609': 'Yang Ming', '2615': 'Wan Hai', '2618': 'EVA Air', '2610': 'China Airlines', '2637': 'Wisdom Marine',
+  '2606': 'U-Ming Marine', '2645': 'Evergreen Aviation',
+  '2881': 'Fubon Financial', '2882': 'Cathay Financial', '2891': 'CTBC Financial', '2886': 'Mega Financial', '2884': 'E.SUN Financial',
+  '2892': 'First Financial', '5880': 'Taiwan Cooperative', '2880': 'Hua Nan Financial', '2885': 'Yuanta Financial', '2887': 'TS Holdings',
+  '2890': 'SinoPac Financial', '2883': 'KGI Financial', '2801': 'Chang Hwa Bank',
+  '2412': 'Chunghwa Telecom', '3045': 'Taiwan Mobile', '4904': 'Far EasTone', '2912': 'President Chain (7-Eleven)', '1216': 'Uni-President',
+  '2207': 'Hotai Motor', '1301': 'Formosa Plastics', '1303': 'Nan Ya Plastics', '1326': 'Formosa Chemicals', '6505': 'Formosa Petrochemical',
+  '2002': 'China Steel', '1101': 'Taiwan Cement (TCC)', '9910': 'Feng Tay', '9904': 'Pou Chen', '2105': 'Cheng Shin (Maxxis)', '1476': 'Eclat Textile',
+  '0050': 'Yuanta Taiwan 50', '006208': 'Fubon Taiwan 50', '0056': 'Yuanta High Dividend', '00878': 'Cathay ESG High Dividend',
+  '00919': 'Capital High Dividend', '00929': 'Fuh Hwa Tech Dividend', '00940': 'Yuanta Value High Dividend', '00713': 'Yuanta Low Vol Dividend',
+  '00915': 'KGI High Dividend 30', '00918': 'United High Dividend Recovery', '00934': 'CTBC Growth Dividend', '00939': 'UPAMC Dividend Momentum',
+  '00692': 'Fubon Governance 100', '00850': 'Yuanta ESG', '00922': 'Cathay Leaders 50', '00923': 'Capital ESG Low Carbon 50',
+};

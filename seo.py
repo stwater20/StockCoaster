@@ -78,8 +78,28 @@ CARDS = set()  # build.py 畫好的分享縮圖；沒有專屬縮圖的頁面用
 
 
 def og_image(site, url):
-    key = url[len(site):].strip("/").replace("/", "-")
+    path = url[len(site):]
+    key = path.strip("/").replace("/", "-")
+    if key not in CARDS and path.startswith("en/"):
+        key = "en"
     return f"{site}og/{key}.png?v={datetime.date.today():%Y%m%d}" if key in CARDS else f"{site}og.png"
+
+
+def other(path):
+    """另一種語言的同一頁；沒有對應頁就回那個語言的首頁。英文版的路徑都以 en/ 開頭。"""
+    import en
+    base = path[3:] if path.startswith("en/") else path
+    base = base if base in en.shared() or CODE_RE.match(base[:-1]) or us.CODE_RE.match(base[:-1]) else ""
+    return base if path.startswith("en/") else "en/" + base
+
+
+def _alternates(site, path):
+    """中英文互相指到對方，搜尋引擎才會依語言給對的版本；其他語言的人看英文版。"""
+    import en
+    base = path[3:] if path.startswith("en/") else path
+    if base not in en.shared():
+        return ""
+    return "".join(f'\n  <link rel="alternate" hreflang="{lang}" href="{_e(site + p)}" />' for lang, p in (("zh-Hant", base), ("en", "en/" + base), ("x-default", "en/" + base)))
 
 
 def head_html(site, code=None, info=None):
@@ -131,17 +151,18 @@ def _faq_ld(pairs):
         {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in pairs]}
 
 
-def meta_head(site, title, desc, url, kw, ld):
+def meta_head(site, title, desc, url, kw, ld, index=True):
     today = datetime.date.today().isoformat()
-    img = og_image(site, url)
+    img, path = og_image(site, url), url[len(site):]
+    name, locale = ("StockCoaster", "en_US") if path.startswith("en/") else ("股市雲霄飛車 StockCoaster", "zh_TW")
     return f"""<title>{_e(title)}</title>
   <meta name="description" content="{_e(desc)}" />
   <meta name="keywords" content="{_e(kw)}" />
-  <link rel="canonical" href="{_e(url)}" />
-  <meta name="robots" content="index,follow,max-image-preview:large" />
+  <link rel="canonical" href="{_e(url)}" />{_alternates(site, path)}
+  <meta name="robots" content="{'index' if index else 'noindex'},follow,max-image-preview:large" />
   <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="股市雲霄飛車 StockCoaster" />
-  <meta property="og:locale" content="zh_TW" />
+  <meta property="og:site_name" content="{name}" />
+  <meta property="og:locale" content="{locale}" />
   <meta property="og:title" content="{_e(title)}" />
   <meta property="og:description" content="{_e(desc)}" />
   <meta property="og:url" content="{_e(url)}" />
@@ -292,15 +313,19 @@ def about_html(stocks, code=None, info=None, prefix=""):
 _ASSET_RE = re.compile(r'(\s(?:href|src))="(?!https?:|#|/|\.\./|data:|mailto:)([^"]*)"')
 
 
-def render_app(template, *, head, about, prefix, h1=None, sub=None, attrs=""):
-    """把 index.html 範本填好 SEO 內容。prefix 是部署目錄，例如 / 或 /StockCoaster/。"""
+def render_app(template, *, head, about, prefix, h1=None, sub=None, attrs="", path=""):
+    """把 index.html 範本填好 SEO 內容。prefix 是部署目錄（檔案的根目錄），例如 / 或 /StockCoaster/；path 是這一頁的路徑，用來連到另一種語言。"""
+    if "FinMind" not in about:  # 每一頁都要標示資料來源
+        import en
+        about += f"<p>{en.SOURCE} Not investment advice.</p>" if path.startswith("en/") else "<p>股價資料來源：FinMind（台股原始資料：臺灣證券交易所、證券櫃檯買賣中心），可能有延遲或錯誤，不構成投資建議。</p>"
     out = re.sub(r"<!--SEO:HEAD-->.*?<!--/SEO:HEAD-->", lambda m: "<!--SEO:HEAD-->" + head + "<!--/SEO:HEAD-->", template, flags=re.S)
     if h1:
         out = re.sub(r"<!--SEO:H1-->.*?<!--/SEO:H1-->", lambda m: f"<!--SEO:H1-->{h1}<!--/SEO:H1-->", out, flags=re.S)
     if sub:
         out = re.sub(r"<!--SEO:SUB-->.*?<!--/SEO:SUB-->", lambda m: f"<!--SEO:SUB-->{sub}<!--/SEO:SUB-->", out, flags=re.S)
     if attrs:
-        out = out.replace('<html lang="zh-Hant"', f'<html lang="zh-Hant" {attrs}', 1)
+        out = re.sub(r'<html lang="([\w-]+)"', lambda m: f"{m.group(0)} {attrs}", out, count=1)
+    out = re.sub(r'(id="btnLang" href=")[^"]*', lambda m: m.group(1) + _e(other(path)), out)
     if prefix:
         out = _ASSET_RE.sub(lambda m: f'{m.group(1)}="{prefix}{m.group(2)}"', out)
     return re.sub(r"<!--SEO:ABOUT-->.*?<!--/SEO:ABOUT-->", lambda m: "<!--SEO:ABOUT-->" + about + "<!--/SEO:ABOUT-->", out, flags=re.S)
@@ -315,7 +340,7 @@ def render(template, site=SITE_DEFAULT, code=None, stocks=None):
     prefix = app_root(site)
     return render_app(template, head=head_html(site, code, info), about=about_html(stocks, code, info, prefix), prefix=prefix,
                       h1=f"{_e(label(info['name'], code))}股價走勢雲霄飛車" if code else None, sub=_stock_sub(code, info) if code else None,
-                      attrs=f'data-code="{code}"' if code else "")
+                      attrs=f'data-code="{code}"' if code else "", path=f"{code}/" if code else "")
 
 
 def _stock_sub(code, info):

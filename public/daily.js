@@ -1,5 +1,8 @@
 // 每日神秘股：全站同一題，台北時間午夜換題。
 // 這裡只有「哪一檔、從哪個月開始」；走勢由瀏覽器自己向資料源查。
+import { EN, L } from './i18n.js';
+import { EN_NAMES } from './names.js';
+
 const WHO = {
   '半導體': { '2330': '台積電', '2454': '聯發科', '2303': '聯電', '3711': '日月光投控', '3661': '世芯-KY', '5274': '信驊', '6488': '環球晶', '3529': '力旺', '3443': '創意', '2379': '瑞昱', '3034': '聯詠', '2408': '南亞科', '2344': '華邦電' },
   '電子代工、AI 伺服器': { '2317': '鴻海', '2382': '廣達', '3231': '緯創', '2357': '華碩', '2376': '技嘉', '2356': '英業達' },
@@ -10,7 +13,12 @@ const WHO = {
   '電信': { '2412': '中華電', '3045': '台灣大', '4904': '遠傳' },
   'ETF': { '0050': '元大台灣50', '0056': '元大高股息' },
 };
-export const NAME = Object.assign({}, ...Object.values(WHO));
+const KIND_EN = {
+  '半導體': 'semiconductors', '電子代工、AI 伺服器': 'electronics and AI servers', '電子零組件': 'electronic components', '航運': 'shipping and airlines',
+  '金融': 'financials', '傳產、民生': 'old economy and consumer', '電信': 'telecom', 'ETF': 'ETFs',
+};
+const ZH = Object.assign({}, ...Object.values(WHO));
+export const NAME = EN ? Object.fromEntries(Object.keys(ZH).map((c) => [c, EN_NAMES[c]])) : ZH; // 順序不變，中英文版的題目和選項才會一樣
 const kindOf = (code) => Object.keys(WHO).find((k) => code in WHO[k]);
 
 // 366 題，同一檔至少隔 14 天才會再出現；用完從頭輪
@@ -59,14 +67,14 @@ export function puzzle(now = Date.now()) {
   // 五選一：兩檔同類、兩檔別類，光看產業提示還猜不出來
   const same = shuffle(Object.keys(WHO[kind]).filter((c) => c !== code)).slice(0, 2);
   const rest = shuffle(Object.keys(NAME).filter((c) => kindOf(c) !== kind)).slice(0, 4 - same.length);
-  return { n, code, name: NAME[code], kind, start: `${from}-01`, end: `${+from.slice(0, 4) + 1}${from.slice(4)}-01`, options: shuffle([code, ...same, ...rest]) };
+  return { n, code, name: NAME[code], kind: L(kind, KIND_EN[kind]), start: `${from}-01`, end: `${+from.slice(0, 4) + 1}${from.slice(4)}-01`, options: shuffle([code, ...same, ...rest]) };
 }
 
 // 把走勢變成看不出身分的版本：起點當 100，名字和代號遮掉
 export function disguise(d, p) {
   const k = 100 / d.points[0].c;
   return {
-    ...d, code: '????', zhName: '神秘股', displayName: `每日神秘股 #${p.n}`, mystery: p,
+    ...d, code: '????', zhName: L('神秘股', 'Mystery stock'), displayName: L(`每日神秘股 #${p.n}`, `Mystery Stock #${p.n}`), mystery: p,
     real: { code: d.code, zhName: d.zhName, displayName: d.displayName },
     points: d.points.map((x) => ({ ...x, o: x.o * k, h: x.h * k, l: x.l * k, c: x.c * k })),
   };
@@ -91,5 +99,6 @@ export function guess(p, code) {
   return save({ ...s, wrong, ...(lost ? { win: false, streak: 0, played: s.played + 1 } : {}) });
 }
 export const marks = (s) => '🟥'.repeat(s.wrong.length) + (s.win ? '🟩' : '');
-export const hint = (p, s) => (s.wrong.length === 0 ? '猜錯會給提示，總共三次機會'
-  : s.wrong.length === 1 ? `💡 提示：它屬於「${p.kind}」` : `💡 提示：「${p.kind}」，這段從 ${+p.start.slice(0, 4)} 年 ${+p.start.slice(5, 7)} 月開始`);
+export const hint = (p, s) => (s.wrong.length === 0 ? L('猜錯會給提示，總共三次機會', 'Three tries. A wrong guess earns you a hint')
+  : s.wrong.length === 1 ? L(`💡 提示：它屬於「${p.kind}」`, `💡 Hint: sector is ${p.kind}`)
+    : L(`💡 提示：「${p.kind}」，這段從 ${+p.start.slice(0, 4)} 年 ${+p.start.slice(5, 7)} 月開始`, `💡 Hint: ${p.kind}, and this ride starts in ${p.start.slice(0, 7)}`));

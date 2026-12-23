@@ -2,7 +2,7 @@
 
 把台股、美股日線變成像素風的橫向卷軸雲霄飛車：漲是爬坡、跌是俯衝，紅漲綠跌。介面是 Apple 玻璃風格，支援亮色／暗色主題。
 
-線上玩：**https://stockcoaster.sectools.tw/** ，個股直達：`/2330/`、`/NVDA/`、`/0050/?range=5y`、`/2454/?start=2020-01-01&end=2024-12-31`
+線上玩：**https://stockcoaster.sectools.tw/** ，英文版 https://stockcoaster.sectools.tw/en/ ，個股直達：`/2330/`、`/NVDA/`、`/0050/?range=5y`、`/2454/?start=2020-01-01&end=2024-12-31`
 
 ## 本機啟動
 
@@ -51,4 +51,6 @@ Pages 上沒有 Python 代理，前端會改用 FinMind 公開 API（支援 CORS
 - repo secret `FINMIND_TOKEN`（選填）：提高建置時的查詢上限
 - `python3 build.py --prices`：連同歷年含息報酬表一起建置（`prices.py`，週一到週六 18:40 自動跑）
 - 美股清單、名場面、PK、主題都在 `us.py`。美股用 FinMind 的 `USStockPrice`（已還原分割，`Adj_Close` 含股利），沒有漲跌停，所以不做分割推測
+- **英文版**在 `/en/`（`en.py`、`en_data.py`，前端字串用 `public/i18n.js` 的 `L(中, 英)`）。英文版漲綠跌紅，中文版紅漲綠跌。沒有人工英文名的台股照樣有英文頁，但標 `noindex`、不進 sitemap
+- **工具頁**：`/dca/` 定期定額、`/limit/` 漲跌停、`/hours/` 開盤時間、`/crashes/` 歷次股災（`tools.py`）。算式在 Python 和 `public/*.js` 各有一份，測試會比對兩邊結果。休市日每年要更新 `tools.py` 的 `NYSE_CLOSED`，台股部分建置時會自動抓證交所開放資料
 - 測試（需要 Node）：`python3 -m unittest discover -s tests`

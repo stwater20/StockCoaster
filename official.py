@@ -23,11 +23,11 @@ CODE_RE = re.compile(r"^(\d{4}|00\d{2,4}[A-Z]?)$")  # 一般股票與 ETF；不�
 TWSE, TPEX = "https://openapi.twse.com.tw/v1/", "https://www.tpex.org.tw/openapi/v1/"
 FEEDS = {
     "twse": {"daily": TWSE + "exchangeReport/STOCK_DAY_ALL", "company": TWSE + "opendata/t187ap03_L", "ex": TWSE + "exchangeReport/TWT48U_ALL",
-             "code": "Code", "name": "Name", "close": "ClosingPrice", "change": "Change", "volume": "TradeVolume", "ex_code": "Code",
-             "cid": "公司代號", "cname": "公司簡稱", "cind": "產業別", "least": 900},
+             "fund": TWSE + "opendata/t187ap47_L", "code": "Code", "name": "Name", "close": "ClosingPrice", "change": "Change", "volume": "TradeVolume", "ex_code": "Code",
+             "cid": "公司代號", "cname": "公司簡稱", "cind": "產業別", "cen": "英文簡稱", "least": 900},
     "tpex": {"daily": TPEX + "tpex_mainboard_daily_close_quotes", "company": TPEX + "mopsfin_t187ap03_O", "ex": TPEX + "tpex_exright_daily",
              "code": "SecuritiesCompanyCode", "name": "CompanyName", "close": "Close", "change": "Change", "volume": "TradingShares",
-             "ex_code": "SecuritiesCompanyCode", "cid": "SecuritiesCompanyCode", "cname": "CompanyAbbreviation", "cind": "SecuritiesIndustryCode", "least": 700},
+             "ex_code": "SecuritiesCompanyCode", "cid": "SecuritiesCompanyCode", "cname": "CompanyAbbreviation", "cind": "SecuritiesIndustryCode", "cen": "Symbol", "least": 700},
 }
 INDUSTRY = {  # 官方的產業別代碼
     "01": "水泥工業", "02": "食品工業", "03": "塑膠工業", "04": "紡織纖維", "05": "電機機械", "06": "電器電纜", "08": "玻璃陶瓷", "09": "造紙工業",
@@ -79,21 +79,42 @@ def daily(market):
 
 
 def stocks():
-    """全部上市櫃股票與 ETF：{代號: {name, industry, market}}。"""
+    """全部上市櫃股票與 ETF：{代號: {name, industry, market, en}}。en 是官方的英文簡稱，不一定有。"""
     with ThreadPoolExecutor(4) as pool:
         jobs = {(m, k): pool.submit(rows, m, k) for m in FEEDS for k in ("company", "daily")}
+        fund = pool.submit(rows, "twse", "fund")
         got = {key: job.result() for key, job in jobs.items()}
+        try:
+            funds = fund.result()
+        except (OSError, ValueError):  # 只是少了 ETF 的英文名稱，不影響清單
+            funds = []
     out = {}
+    tidy = lambda s: re.sub(r"\s+", " ", s).strip()  # noqa: E731  官方資料常夾全形空白
     for market, f in FEEDS.items():
         for r in got[market, "company"]:  # 停牌中的公司不在當日行情裡，所以先用公司基本資料打底
             code = r[f["cid"]].strip()
             if CODE_RE.match(code):
-                out[code] = {"name": r[f["cname"]].strip(), "industry": INDUSTRY.get(r[f["cind"]].strip(), "其他"), "market": market}
+                out[code] = {"name": r[f["cname"]].strip(), "industry": INDUSTRY.get(r[f["cind"]].strip(), "其他"), "market": market, "en": tidy(r.get(f["cen"]) or "")}
         for r in got[market, "daily"]:
             code = r[f["code"]]
             if CODE_RE.match(code):
                 old = out.get(code, {"industry": "ETF" if code.startswith("00") else "", "market": market})
                 out[code] = {**old, "name": r[f["name"]].strip()}
+    for r in funds:
+        if r["基金代號"].strip() in out:
+            out[r["基金代號"].strip()]["en"] = tidy(r["基金英文名稱"])
+    return out
+
+
+def holidays():
+    """證交所公告的休市日：{日期: 名稱}。清單裡也夾著「最後交易日」「開始交易日」，那幾天有開盤，要排除。"""
+    out = {}
+    for r in json.loads(get(TWSE + "holidaySchedule/holidaySchedule").decode("utf-8")):
+        d = roc(r["Date"])
+        if not re.search("開始交易|最後交易", r["Name"]) and r["Weekday"] not in "六日":
+            out[f"{d[:4]}-{d[4:6]}-{d[6:]}"] = r["Name"].strip().rstrip("。")
+    if len(out) < 10:
+        raise ValueError(f"休市日只有 {len(out)} 天，不太對")
     return out
 
 

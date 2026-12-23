@@ -1,9 +1,10 @@
 // 成績圖卡：1080×1080。底圖用 270×270 畫好再放大成像素風，文字用原尺寸疊上去才清楚。
+import { L as T, SUP as UP, SDOWN as DOWN } from './i18n.js';
 import { carSprite } from './pixel.js';
 
 const S = 1080, L = 270, K = S / L;
 const FONT = '-apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif';
-const UP = '#ff5a68', DOWN = '#34d980', RIVAL = '#4cc9ff';
+const RIVAL = '#4cc9ff';
 const pct = (r) => `${r >= 0 ? '+' : ''}${(r * 100).toFixed(1)}%`;
 const tone = (r) => (r >= 0 ? UP : DOWN);
 
@@ -12,7 +13,7 @@ function scene(o) {
   c.width = c.height = L;
   const g = c.getContext('2d');
   const sky = g.createLinearGradient(0, 0, 0, L);
-  sky.addColorStop(0, '#12132f'); sky.addColorStop(0.6, o.ret >= 0 ? '#4a2352' : '#123b4a'); sky.addColorStop(1, '#1a1c3a');
+  sky.addColorStop(0, '#12132f'); sky.addColorStop(0.6, (o.ret >= 0 ? UP : DOWN) === '#ff5a68' ? '#4a2352' : '#123b4a'); sky.addColorStop(1, '#1a1c3a');
   g.fillStyle = sky; g.fillRect(0, 0, L, L);
   let seed = 11;
   const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
@@ -64,7 +65,7 @@ export function drawCard(o) {
     g.fillText(s, x, y);
   };
   const soft = 'rgba(255,255,255,.72)';
-  text('股市雲霄飛車', 60, 92, 34, '#ffb020');
+  text(T('股市雲霄飛車', 'StockCoaster'), 60, 92, 34, '#ffb020');
   text(o.period, S - 60, 92, 30, soft, 500, 'right', 520);
   if (o.rival) {
     const mid = S / 2;
@@ -73,11 +74,11 @@ export function drawCard(o) {
       text(pct(r), x, 318, 108, tone(r), 800, al, mid - 110);
     });
     text('VS', mid, 262, 54, '#ffb020', 900, 'center');
-    text(`${o.headline}（含股利）`, mid, 400, 44, '#fff', 700, 'center');
+    text(T(`${o.headline}（含股利）`, `${o.headline} (dividends included)`), mid, 400, 44, '#fff', 700, 'center');
   } else {
     text(o.name, 60, 200, 74, '#fff', 800);
     text(pct(o.ret), 60, 350, 150, tone(o.ret), 800);
-    text('期間漲跌，不含股利', 60, 404, 32, soft, 500);
+    text(T('期間漲跌，不含股利', 'Price change, dividends not included'), 60, 404, 32, soft, 500);
   }
   // 三格數據
   const w = 304, gap = 24;
@@ -89,6 +90,6 @@ export function drawCard(o) {
     text(v, x + w / 2, y + 102, 48, col || '#fff', 800, 'center', w - 24);
   });
   text('stockcoaster.sectools.tw', 60, 1026, 34, '#ffb020');
-  text('歷史走勢回顧，非投資建議', S - 60, 1026, 26, soft, 500, 'right', 420);
+  text(T('歷史走勢回顧，非投資建議', 'Historical prices. Not investment advice'), S - 60, 1026, 26, soft, 500, 'right', 420);
   return c;
 }

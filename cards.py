@@ -8,6 +8,7 @@ import os
 import re
 
 import content
+import en
 import prices
 import seo
 
@@ -51,11 +52,11 @@ def _full(c):
     return "#" + "".join(x * 2 for x in c[1:]) if len(c) == 4 else c
 
 
-def _scene(closes, rival, up, sprites):
+def _scene(closes, rival, hot, sprites, colors):
     from PIL import Image, ImageDraw
     img = Image.new("RGB", (W, H))
     g = ImageDraw.Draw(img)
-    top, mid = (18, 19, 47), ((74, 35, 82) if up else (18, 59, 74))
+    top, mid = (18, 19, 47), ((74, 35, 82) if hot else (18, 59, 74))
     for y in range(H):
         t = min(1, y / 84)
         g.line([(0, y), (W, y)], fill=tuple(int(a + (b - a) * t) for a, b in zip(top, mid)))
@@ -98,7 +99,7 @@ def _scene(closes, rival, up, sprites):
             if i % 4 < 3:
                 g.line([(x0 + i, rs[i - 1]), (x0 + i, rs[i])], fill=RIVAL)
     for i in range(1, len(ys)):
-        g.line([(x0 + i, min(ys[i - 1], ys[i])), (x0 + i, max(ys[i - 1], ys[i]) + 1)], fill=UP if ys[i] <= ys[i - 1] else DOWN)
+        g.line([(x0 + i, min(ys[i - 1], ys[i])), (x0 + i, max(ys[i - 1], ys[i]) + 1)], fill=colors[0] if ys[i] <= ys[i - 1] else colors[1])
 
     def car(kind, x, y):
         for dx, dy, col in sprites[kind]:
@@ -114,12 +115,13 @@ def _scene(closes, rival, up, sprites):
     return img.resize((W * K, H * K), Image.NEAREST)
 
 
-def draw(closes, title, sub, big="", rival=None, vs=None, _c={}):
-    """vs：(甲, 乙) 時畫成 PK 版，只出題不公布結果。"""
+def draw(closes, title, sub, big="", rival=None, vs=None, abroad=False, _c={}):
+    """vs：(甲, 乙) 時畫成 PK 版，只出題不公布結果。abroad：英文版，綠漲紅跌。"""
     from PIL import ImageDraw, ImageFont
     if not _c:
         _c["font"], _c["sprites"] = _font_file(), _sprites()
-    img = _scene(closes, rival, closes[-1] >= closes[0], _c["sprites"])
+    up, down = (DOWN, UP) if abroad else (UP, DOWN)
+    img = _scene(closes, rival, (closes[-1] >= closes[0]) != abroad, _c["sprites"], (up, down))
     g = ImageDraw.Draw(img)
     path, index = _c["font"]
 
@@ -137,10 +139,10 @@ def draw(closes, title, sub, big="", rival=None, vs=None, _c={}):
         text(title, 600, 232, 64, GOLD, "ms")
         text(sub, 600, 288, 32, "#c9cdf0", "ms")
     else:
-        used = text(big, 1140, 150, 124, UP if big[0] == "+" else DOWN, "rs", room=460) + 50 if big else 0  # 先畫數字，名稱再縮到剩下的寬度
+        used = text(big, 1140, 150, 124, up if big[0] == "+" else down, "rs", room=460) + 50 if big else 0  # 先畫數字，名稱再縮到剩下的寬度
         text(title, 60, 126, 84, "#ffffff", room=1080 - used)
         text(sub, 60, 184, 36, "#c9cdf0", room=1080 - used)
-    text("股市雲霄飛車", 60, 612, 34, GOLD)
+    text("StockCoaster" if abroad else "股市雲霄飛車", 60, 612, 34, GOLD)
     text("stockcoaster.sectools.tw", 1140, 612, 30, "#c9cdf0", "rs")
     return img.quantize(255, dither=0)
 
@@ -171,26 +173,38 @@ def build(out, stocks, snaps):
     def save(key, *a, **k):
         jobs[key] = (os.path.join(folder, f"{key}.png"), a, k)
 
+    def both(key, *a, zh, foreign, **k):  # 中英文各一張
+        save(key, *a, *zh, **k)
+        save(f"en-{key}", *a, *foreign, abroad=True, **k)
+
     def name(c):
         return content._name(c, stocks)
 
-    def label(c):  # IBM 這種名字就是代號的，不要寫兩次
+    def label(c, name=name):  # IBM 這種名字就是代號的，不要寫兩次
         return c if name(c) == c else f"{name(c)} {c}"
     for code in prices.codes():
         if code in snaps:  # 跟單檔模式一樣：不含股利，只還原分割
             c = [p for d, p in prices.price_only(snaps[code]) if d >= since]
             if len(c) >= 20:
-                save(code, c, label(code), f"近一年股價走勢（到 {snaps[code]['last'].replace('-', '/')}）", _pct(c))
+                both(code, c, zh=(label(code), f"近一年股價走勢（到 {snaps[code]['last'].replace('-', '/')}）", _pct(c)), foreign=(label(code, en.name), f"Past year, to {snaps[code]['last']}", _pct(c)))
     seed, wave = 5, [100.0]  # 每日神秘股：編一段假走勢當封面，不透露任何一題
     for i in range(240):
         seed = (seed * 1664525 + 1013904223) % 2 ** 32
         wave.append(wave[-1] * (1 + (seed / 2 ** 32 - 0.5) * 0.05 + (0.006 if i < 90 else -0.007 if i < 150 else 0.006)))
-    save("daily", wave, "每日神秘股：這是哪一檔？", "真實走勢，名字遮起來。每天一題，三次機會")
-    for r in content.RIDES:
+    both("daily", wave, zh=("每日神秘股：這是哪一檔？", "真實走勢，名字遮起來。每天一題，三次機會"), foreign=("Which stock is this?", "A real chart with the name hidden. One puzzle a day, three tries"))
+    save("en", wave, "Ride stock charts", "Taiwan and US stocks as pixel roller coasters", abroad=True)
+    long = [p for _, p in prices.adjusted(snaps["0050"])][::5] if "0050" in snaps else wave
+    crash = [p for _, p in prices.price_only(snaps["ride-2020-covid-crash"])] if "ride-2020-covid-crash" in snaps else wave
+    both("dca", long, zh=("定期定額試算", "每個月投入一樣的錢，10 年後變多少？"), foreign=("DCA calculator", "The same amount every month. What would it be worth?"))
+    both("crashes", crash, zh=("歷次股災比一比", "跌多少、跌多久、多久漲回來"), foreign=("Market crashes compared", "How deep, how long, how fast the recovery"))
+    both("limit", wave, zh=("漲停跌停計算機", "輸入昨收，漲停價和跌停價一次算"), foreign=("Taiwan price limits", "Limit up, limit down and tick sizes"))
+    both("hours", wave, zh=("美股、台股開盤時間", "現在有沒有開盤？全部換算成台灣時間"), foreign=("Market hours", "Taiwan and US: is it open right now?"))
+    for r, e in zip(content.RIDES, en.RIDES):
         s = snaps.get(f"ride-{r['slug']}")
         if s:
             c = [p for _, p in prices.price_only(s)]
-            save(f"ride-{r['slug']}", c, r["short"], f"{label(r['code'])}　{r['start'][:7].replace('-', '/')} → {r['end'][:7].replace('-', '/')}", _pct(c))
+            both(f"ride-{r['slug']}", c, zh=(r["short"], f"{label(r['code'])}　{r['start'][:7].replace('-', '/')} → {r['end'][:7].replace('-', '/')}", _pct(c)),
+                 foreign=(e["short"], f"{label(r['code'], en.name)}, {r['start'][:7]} to {r['end'][:7]}", _pct(c)))
     for p in content.PAIRS:
         a, b = p["codes"]
         if a in snaps and b in snaps:
@@ -198,7 +212,9 @@ def build(out, stocks, snaps):
             days = sorted(set(x) & set(y))
             if len(days) >= 20:
                 k = x[days[0]] / y[days[0]]
-                save(f"vs-{p['slug']}", [x[d] for d in days], "誰跑得遠？", "近一年，含股利一起比", rival=[y[d] * k for d in days], vs=(name(a), name(b)))
+                mine, rival = [x[d] for d in days], [y[d] * k for d in days]
+                save(f"vs-{p['slug']}", mine, "誰跑得遠？", "近一年，含股利一起比", rival=rival, vs=(name(a), name(b)))
+                save(f"en-vs-{p['slug']}", mine, "Who goes further?", "Past year, dividends included", rival=rival, vs=(en.name(a), en.name(b)), abroad=True)
     try:
         with concurrent.futures.ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
             for f in [pool.submit(_job, *j) for j in jobs.values()]:

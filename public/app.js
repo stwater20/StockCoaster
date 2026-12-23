@@ -1,4 +1,5 @@
 import { isUS, PRESETS, US_PRESETS, KNOWN, RANGES, loadStock, loadPair, loadRides, loadNames, resolveDates, spanDays } from './data.js';
+import { EN, L, LOCALE, UP, DOWN, SDOWN, n } from './i18n.js';
 import { drawCard } from './card.js';
 import { puzzle, disguise, record, guess, marks, hint, NAME, TRIES } from './daily.js';
 import { drawBackground } from './bg.js';
@@ -28,7 +29,7 @@ const HORIZON = 30;
 const G = 9.8;
 
 const ui = { code: '2330', vs: '', range: '1y', start: '', end: '', pax: '🐻', map: 'auto', guess: 'skip', spd: 1, moon: false, mode: 'auto' };
-const APP_ROOT = new URL('./', import.meta.url);
+const APP_ROOT = new URL(L('./', 'en/'), import.meta.url); // 頁面的根目錄；英文版的頁面都在 /en/ 底下
 const CODE_RE = /^(\d[0-9A-Z]{3,5}|[A-Z]{1,5}(-[A-Z])?)$/; // 台股數字開頭，美股英文字母開頭
 let NAMES = { ...KNOWN };
 
@@ -73,8 +74,15 @@ function syncPreviewURL(data) {
   if (location.href !== url) {
     try { history.replaceState(history.state, '', url); } catch { /* file:// 之類 */ }
   }
-  document.title = original ? ENTRY_TITLE : data.rival ? `${data.zhName} vs ${data.rival.name}：誰漲得多？｜股市雲霄飛車` : `${!data.zhName || data.zhName === data.code ? data.code : `${data.zhName}（${data.code}）`}股價雲霄飛車｜StockCoaster`;
+  document.title = original ? ENTRY_TITLE : data.rival ? L(`${data.zhName} vs ${data.rival.name}：誰漲得多？｜股市雲霄飛車`, `${data.zhName} vs ${data.rival.name}: Which Did Better? | StockCoaster`)
+    : `${!data.zhName || data.zhName === data.code ? data.code : L(`${data.zhName}（${data.code}）`, `${data.zhName} (${data.code})`)}${L('股價雲霄飛車｜StockCoaster', ' Stock Coaster | StockCoaster')}`;
 }
+
+// 語言切換：帶著目前選的股票和期間換到另一個語言
+function syncLang() {
+  if (location.href.startsWith(APP_ROOT.href)) $('btnLang').href = new URL(location.href.slice(APP_ROOT.href.length), new URL(L('en/', './'), import.meta.url)).href;
+}
+syncLang();
 
 let mode = 'menu';
 let track = null;
@@ -100,6 +108,7 @@ const THEMES = {
     label: '#2d3150', labelShadow: '#ffffff', stars: false,
   },
 };
+if (EN) for (const { sky: k } of Object.values(THEMES)) [k.up, k.down] = [k.down, k.up]; // 英文版綠漲紅跌
 let theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
 const TH = () => THEMES[theme];
 
@@ -125,11 +134,11 @@ const rgb = (c) => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
 const mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
 const fmtP = (p) => {
   const us = track?.data.us && !masked(), n = us || p < 100 ? 2 : 1; // 美股報價到美分
-  return (us ? '$' : '') + p.toLocaleString('zh-TW', { minimumFractionDigits: n, maximumFractionDigits: n });
+  return (us ? '$' : EN && !masked() ? 'NT$' : '') + p.toLocaleString(LOCALE, { minimumFractionDigits: n, maximumFractionDigits: n });
 };
 const fmtPx = (p) => (p < 100 ? p.toFixed(2) : p < 1000 ? p.toFixed(1) : Math.round(p).toString());
 const fmtPct = (r, d = 2) => `${r >= 0 ? '+' : ''}${(r * 100).toFixed(d)}%`;
-const fmtDate = (t) => new Date(t * 1000).toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' });
+const fmtDate = (t) => new Date(t * 1000).toLocaleDateString(LOCALE, { timeZone: 'Asia/Taipei', year: 'numeric', ...L({ month: '2-digit', day: '2-digit' }, { month: 'short', day: 'numeric' }) });
 const cls = (r) => (r > 0 ? 'up' : r < 0 ? 'down' : '');
 const tpe = (t) => new Date((t + 8 * 3600) * 1000);
 function seeded(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32); }
@@ -148,7 +157,7 @@ function pxLine(c, x0, y0, x1, y1) {
 }
 
 const masked = () => !!track?.data.mystery && !track.data.revealed;
-const dayText = (i) => (masked() ? `第 ${i + 1} 天` : fmtDate(track.times[i]));
+const dayText = (i) => (masked() ? L(`第 ${i + 1} 天`, `Day ${i + 1}`) : fmtDate(track.times[i]));
 
 // ---------- 地圖 ----------
 const sceneOf = () => SCENES[track?.map] || SCENES.taipei;
@@ -251,7 +260,7 @@ function renderWorld(tr) {
   const g = c.getContext('2d');
   const { N, T, closes, dx, X0, Xtoday, Xend, worldW, ys, times, pred, yOf, weekly } = tr;
   const rnd = seeded(tr.data.code.split('').reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7));
-  const cUp = hex('#ff4757'), cDown = hex('#2ed573'), cFlat = hex(th.flat), cAI = hex('#b57bff');
+  const cUp = hex(UP), cDown = hex(DOWN), cFlat = hex(th.flat), cAI = hex('#b57bff');
   const chgOf = (d) => (d <= 0 ? 0 : closes[d] / closes[d - 1] - 1);
 
   // 成交量城市：每個交易日一棟樓
@@ -273,7 +282,7 @@ function renderWorld(tr) {
     if (i === iMaxV) { scene.peak(g, X0 + i * dx, GROUND, h + 22, dark); lastTop = null; continue; }
     if (scene.day) {
       const cx = X0 + i * dx;
-      scene.day(g, { cx, bx, base: GROUND, w, h, tip: r >= 0 ? '#ff4757' : '#2ed573', rnd, dark, last: lastTop });
+      scene.day(g, { cx, bx, base: GROUND, w, h, tip: r >= 0 ? UP : DOWN, rnd, dark, last: lastTop });
       lastTop = [cx, top];
       if (!billboardDone && h > 44 && i > N * 0.15) { billboardDone = true; worldSpots.push(drawBillboard(g, cx - 18, top - 4)); }
       continue;
@@ -427,8 +436,8 @@ function renderWorld(tr) {
     const tw = textWidth(txt);
     drawText(g, txt, clamp(x - tw / 2, PAD, worldW - PAD - tw), y - 22, color, 1, th.labelShadow);
   };
-  flag(iMax, '#ff4757', `HI ${fmtPx(real[iMax])}`);
-  if (iMin !== iMax) flag(iMin, '#2ed573', `LO ${fmtPx(real[iMin])}`);
+  flag(iMax, UP, `HI ${fmtPx(real[iMax])}`);
+  if (iMin !== iMax) flag(iMin, DOWN, `LO ${fmtPx(real[iMin])}`);
   return c;
 }
 
@@ -579,7 +588,7 @@ function drawMinimap() {
     const i = Math.min(T - 1, Math.round((x / (Wm - 1)) * (T - 1)));
     const yy = y(closes[i]);
     const r = i > 0 ? closes[i] - closes[i - 1] : 0;
-    mctx.fillStyle = i >= N ? '#b57bff' : r >= 0 ? '#ff4757' : '#2ed573';
+    mctx.fillStyle = i >= N ? '#b57bff' : r >= 0 ? UP : DOWN;
     mctx.fillRect(x, Math.min(py, yy), 1, Math.abs(py - yy) + 1);
     py = yy;
   }
@@ -623,7 +632,7 @@ function setMarket(m) {
   if (market === m) return;
   market = m;
   [...$('marketSeg').children].forEach((b) => b.classList.toggle('on', b.dataset.v === m));
-  $('codeInput').placeholder = m === 'us' ? '輸入代號或名稱，例如 AMD、好市多' : '輸入代號或名稱，例如 2603、00878';
+  $('codeInput').placeholder = m === 'us' ? L('輸入代號或名稱，例如 AMD、好市多', 'Ticker or name, e.g. AMD, Costco') : L('輸入代號或名稱，例如 2603、00878', 'Ticker or name, e.g. 2603, MediaTek');
   renderPresets(); renderDuels(); renderRides();
 }
 function renderPresets() {
@@ -695,7 +704,7 @@ function buildMenu() {
   $('codeInput').addEventListener('change', (e) => {
     if (!e.target.value.trim()) return;
     const code = toCode(e.target.value);
-    if (!CODE_RE.test(code)) { $('menuMsg').textContent = `😵 找不到「${e.target.value.trim()}」，改填代號試試，例如 2330、NVDA`; return; }
+    if (!CODE_RE.test(code)) { $('menuMsg').textContent = L(`😵 找不到「${e.target.value.trim()}」，改填代號試試，例如 2330、NVDA`, `😵 No match for "${e.target.value.trim()}". Try a ticker such as 2330 or NVDA`); return; }
     ui.code = code;
     e.target.value = code;
     if (ui.vs === ui.code) setVs('');
@@ -703,8 +712,8 @@ function buildMenu() {
   });
   $('vsInput').addEventListener('change', (e) => {
     const v = e.target.value.trim() && toCode(e.target.value);
-    if (v && !CODE_RE.test(v)) { $('menuMsg').textContent = `😵 找不到「${e.target.value.trim()}」，改填代號試試，例如 0056、NVDA`; return; }
-    if (v && v === ui.code) { $('menuMsg').textContent = '😵 自己跟自己比沒有輸贏，換一檔當對手'; e.target.value = ui.vs; return; }
+    if (v && !CODE_RE.test(v)) { $('menuMsg').textContent = L(`😵 找不到「${e.target.value.trim()}」，改填代號試試，例如 0056、NVDA`, `😵 No match for "${e.target.value.trim()}". Try a ticker such as 0056 or NVDA`); return; }
+    if (v && v === ui.code) { $('menuMsg').textContent = L('😵 自己跟自己比沒有輸贏，換一檔當對手', '😵 A stock cannot race itself. Pick another rival'); e.target.value = ui.vs; return; }
     setVs(v); syncChips(); preview();
   });
   $('vsClear').onclick = () => { setVs(''); syncChips(); preview(); };
@@ -719,7 +728,7 @@ function buildMenu() {
   });
   seg('paxSeg', (v) => { ui.pax = v; drawLogo(); });
   try { const m = localStorage.getItem('stockcoaster.map'); if (SCENES[m]) ui.map = m; } catch { /* 無痕模式 */ }
-  for (const [k, ico, name] of [['auto', '🎲', '自動'], ...Object.entries(SCENES).map(([k, s]) => [k, s.ico, s.name[0]])]) {
+  for (const [k, ico, name] of [['auto', '🎲', L('自動', 'Auto')], ...Object.entries(SCENES).map(([k, s]) => [k, s.ico, L(...s.name)])]) {
     const b = document.createElement('button');
     b.dataset.v = k; b.type = 'button';
     b.textContent = `${ico} ${name}`;
@@ -743,8 +752,8 @@ function buildMenu() {
   $('dateStart').max = today; $('dateEnd').max = today;
   $('dateApply').onclick = () => {
     const a = $('dateStart').value, b = $('dateEnd').value;
-    if (!a || !b || a >= b) { $('menuMsg').textContent = '😵 開始日期要早於結束日期'; return; }
-    if (spanDays(a, b) < 14) { $('menuMsg').textContent = '😵 期間太短，至少選兩週'; return; }
+    if (!a || !b || a >= b) { $('menuMsg').textContent = L('😵 開始日期要早於結束日期', '😵 The start date must come before the end date'); return; }
+    if (spanDays(a, b) < 14) { $('menuMsg').textContent = L('😵 期間太短，至少選兩週', '😵 Too short. Pick at least two weeks'); return; }
     ui.start = a; ui.end = b; syncChips(); preview();
   };
   // 套用網址帶進來的設定
@@ -777,8 +786,8 @@ function seg(id, fn) {
   });
 }
 // 選單上的快速 PK 組合（完整清單在 /vs/）
-const DUELS = [['0050', '0056', '0050 vs 0056'], ['2330', '2317', '台積電 vs 鴻海'], ['2603', '2609', '長榮 vs 陽明'], ['00878', '00919', '00878 vs 00919']];
-const US_DUELS = [['NVDA', 'AMD', '輝達 vs 超微'], ['SPY', 'QQQ', 'SPY vs QQQ'], ['0050', 'VOO', '0050 vs VOO'], ['2330', 'TSM', '台積電 vs ADR'], ['2330', 'NVDA', '台積電 vs 輝達'], ['KO', 'PEP', '可口可樂 vs 百事']];
+const DUELS = [['0050', '0056', '0050 vs 0056'], ['2330', '2317', L('台積電 vs 鴻海', 'TSMC vs Foxconn')], ['2603', '2609', L('長榮 vs 陽明', 'Evergreen vs Yang Ming')], ['00878', '00919', '00878 vs 00919']];
+const US_DUELS = [['NVDA', 'AMD', L('輝達 vs 超微', 'NVIDIA vs AMD')], ['SPY', 'QQQ', 'SPY vs QQQ'], ['0050', 'VOO', '0050 vs VOO'], ['2330', 'TSM', L('台積電 vs ADR', 'TSMC vs its ADR')], ['2330', 'NVDA', L('台積電 vs 輝達', 'TSMC vs NVIDIA')], ['KO', 'PEP', L('可口可樂 vs 百事', 'Coke vs Pepsi')]];
 function setVs(code) {
   ui.vs = code;
   $('vsInput').value = code;
@@ -800,7 +809,7 @@ function syncChips() {
 
 async function preview() {
   const tok = ++previewToken;
-  $('menuMsg').textContent = `正在鋪 ${ui.code}${ui.vs ? ' 和 ' + ui.vs : ''} 的軌道…`;
+  $('menuMsg').textContent = L(`正在鋪 ${ui.code}${ui.vs ? ' 和 ' + ui.vs : ''} 的軌道…`, `Laying track for ${ui.code}${ui.vs ? ' and ' + ui.vs : ''}…`);
   try {
     const q = { range: ui.range, start: ui.start, end: ui.end };
     const d = await (ui.vs ? loadPair(ui.code, ui.vs, q) : loadStock(ui.code, q));
@@ -808,12 +817,14 @@ async function preview() {
     buildTrack(d);
     track.key = rangeKey();
     syncPreviewURL(d);
+    syncLang();
     const r = d.points[d.points.length - 1].c / d.points[0].c - 1;
-    const len = `${d.points.length} ${d.interval === '1wk' ? '週' : '個交易日'}`;
-    const old = d.stale ? `　⏳ 資料源忙線，先用 ${d.stale} 的資料` : d.simulated ? '　⚠️ 本機連不到資料源，這是模擬軌道' : '';
+    const len = L(`${d.points.length} ${d.interval === '1wk' ? '週' : '個交易日'}`, n(d.points.length, d.interval === '1wk' ? 'week' : 'trading day'));
+    const old = d.stale ? L(`　⏳ 資料源忙線，先用 ${d.stale} 的資料`, ` ⏳ Source is busy, showing data up to ${d.stale}`) : d.simulated ? L('　⚠️ 本機連不到資料源，這是模擬軌道', ' ⚠️ No data source, this track is simulated') : '';
     if (d.rival) {
-      $('menuMsg').innerHTML = `⚔️ ${d.zhName} vs ${d.rival.name}：${len}，含股利一起算${d.fx ? '，各用自己的幣別' : ''}。發車後揭曉${d.rival.late ? `（${d.rival.late}比較晚上市，從 ${fmtDate(d.points[0].t)} 開始比）` : ''}${old}`;
-    } else $('menuMsg').innerHTML = `${d.displayName}：${len}，期間 <span class="${cls(r)}">${fmtPct(r)}</span>${old}`;
+      $('menuMsg').innerHTML = L(`⚔️ ${d.zhName} vs ${d.rival.name}：${len}，含股利一起算${d.fx ? '，各用自己的幣別' : ''}。發車後揭曉${d.rival.late ? `（${d.rival.late}比較晚上市，從 ${fmtDate(d.points[0].t)} 開始比）` : ''}`,
+        `⚔️ ${d.zhName} vs ${d.rival.name}: ${len}, dividends included${d.fx ? ', each in its own currency' : ''}. Ride to find out who wins${d.rival.late ? ` (${d.rival.late} listed later, so the race starts ${fmtDate(d.points[0].t)})` : ''}`) + old;
+    } else $('menuMsg').innerHTML = `${d.displayName}${L('：', ': ')}${len}${L('，期間', ',')} <span class="${cls(r)}">${fmtPct(r)}</span>${old}`;
     return track;
   } catch (e) {
     if (tok === previewToken) $('menuMsg').textContent = '😵 ' + e.message;
@@ -835,14 +846,14 @@ function unlock(id) {
   if (!a) return;
   ride?.newAch.push(a);
   sfx.chime();
-  if (!document.body.classList.contains('summary-open')) toast(a.ico, `成就解鎖：${a.name}`, a.desc); // 結算面板開著時不跳，免得蓋住內容
+  if (!document.body.classList.contains('summary-open')) toast(a.ico, L(`成就解鎖：${a.name}`, `Achievement: ${a.name}`), a.desc); // 結算面板開著時不跳，免得蓋住內容
   renderAch();
 }
 function renderAch() {
   $('achCount').textContent = `${store.count()}/${ACHIEVEMENTS.length}`;
   $('achGrid').innerHTML = ACHIEVEMENTS.map((a) => {
     const got = store.has(a.id);
-    return `<div class="ach ${got ? 'got' : ''}"><span class="gicon">${a.ico}</span><div><b>${got || !a.desc.startsWith('？') ? a.name : '？？？'}</b><small>${a.desc}</small></div></div>`;
+    return `<div class="ach ${got ? 'got' : ''}"><span class="gicon">${a.ico}</span><div><b>${got || !/^[？?]/.test(a.desc) ? a.name : L('？？？', '???')}</b><small>${a.desc}</small></div></div>`;
   }).join('');
 }
 $('btnAch').onclick = (e) => {
@@ -875,7 +886,7 @@ async function startRide() {
   sfx.init();
   $('btnGo').disabled = true;
   $('loading').classList.remove('hidden');
-  $('loadingText').textContent = `正在鋪 ${ui.code} 的軌道…`;
+  $('loadingText').textContent = L(`正在鋪 ${ui.code} 的軌道…`, `Laying track for ${ui.code}…`);
   const need = !track || track.key !== rangeKey();
   const tr = need ? await preview() : track;
   $('loading').classList.add('hidden');
@@ -885,18 +896,18 @@ async function startRide() {
 // ---------- 每日神秘股 ----------
 function renderDaily() {
   const p = puzzle(), s = record(p);
-  $('dailyTitle').textContent = `每日神秘股 #${p.n}`;
-  $('dailySub').textContent = s.win ? `${marks(s)} 猜中了！連續 ${s.streak} 天，明天換新題`
-    : s.win === false ? `答案是${p.name}，明天再來`
-      : s.wrong.length ? `已猜錯 ${s.wrong.length} 次，還有 ${TRIES - s.wrong.length} 次機會` : '遮住名字的真實走勢，坐完猜是哪一檔';
-  $('dailyGo').textContent = s.win !== null ? '看答案' : s.wrong.length ? '繼續猜' : '開始猜';
+  $('dailyTitle').textContent = L(`每日神秘股 #${p.n}`, `Daily Mystery Stock #${p.n}`);
+  $('dailySub').textContent = s.win ? L(`${marks(s)} 猜中了！連續 ${s.streak} 天，明天換新題`, `${marks(s)} Solved! ${s.streak}-day streak. New puzzle tomorrow`)
+    : s.win === false ? L(`答案是${p.name}，明天再來`, `It was ${p.name}. Try again tomorrow`)
+      : s.wrong.length ? L(`已猜錯 ${s.wrong.length} 次，還有 ${TRIES - s.wrong.length} 次機會`, `${s.wrong.length} wrong so far, ${TRIES - s.wrong.length} left`) : L('遮住名字的真實走勢，坐完猜是哪一檔', 'A real chart with the name hidden. Ride it, then guess the stock');
+  $('dailyGo').textContent = s.win !== null ? L('看答案', 'See it') : s.wrong.length ? L('繼續猜', 'Go on') : L('開始猜', 'Play');
 }
 async function startDaily() {
   const p = puzzle();
   if (record(p).win !== null) { pickPeriod(p); return startRide(); } // 今天玩過了：直接坐沒遮名字的版本
   sfx.init();
   $('loading').classList.remove('hidden');
-  $('loadingText').textContent = '正在把名字遮起來…';
+  $('loadingText').textContent = L('正在把名字遮起來…', 'Hiding the name…');
   previewToken++; // 選單上還沒載完的預覽作廢，免得蓋掉題目
   try {
     buildTrack(disguise(await loadStock(p.code, { range: 'custom', start: p.start, end: p.end }), p));
@@ -937,7 +948,7 @@ $('gpList').onclick = (e) => {
   $('hudName').textContent = track.data.displayName;
   mode = 'ending';
   startOutro(s.win ? 'fly' : 'fall');
-  say(s.win ? `🎉 猜中了！就是${track.data.zhName}` : `🫠 答案是${track.data.zhName}`, 2600, true);
+  say(s.win ? L(`🎉 猜中了！就是${track.data.zhName}`, `🎉 You got it! It is ${track.data.zhName}`) : L(`🫠 答案是${track.data.zhName}`, `🫠 It was ${track.data.zhName}`), 2600, true);
   if (s.win) { unlock('detective'); if (s.streak >= 7) unlock('detective7'); }
   renderDaily();
 };
@@ -967,7 +978,7 @@ function beginRide() {
   $('hud').classList.remove('hidden');
   $('btnHome').classList.remove('hidden');
   setPauseBtn(false);
-  $('hudName').textContent = track.data.displayName + (track.rival ? '・還原價' : '');
+  $('hudName').textContent = track.data.displayName + (track.rival ? L('・還原價', ' · adjusted') : '');
   renderOracle();
   if (new Date().getHours() < 5) unlock('night');
   if (store.addPax(ui.pax) >= PAX.length) unlock('allpax');
@@ -976,13 +987,14 @@ function beginRide() {
   updateScoreHUD();
   $('vsCard').classList.toggle('hidden', !track.rival && !masked());
   if (masked()) {
-    $('vsCard').innerHTML = '<button type="button" id="btnGuess">🕵️ 我猜出來了</button>';
+    $('vsCard').innerHTML = `<button type="button" id="btnGuess">🕵️ ${L('我猜出來了', 'I know it')}</button>`;
     $('btnGuess').onclick = () => openGuess(false);
-    return say('🕵️ 名字和日期都遮起來了，起點當作 100。看走勢猜猜是哪一檔！', 4500, true);
+    return say(L('🕵️ 名字和日期都遮起來了，起點當作 100。看走勢猜猜是哪一檔！', '🕵️ Name and dates are hidden, and the start is set to 100. Which stock is it?'), 4500, true);
   }
-  if (track.rival) { ride.lead = 0; unlock('duel'); say(`⚔️ ${track.data.zhName} vs ${track.rival.name}，同一天出發！藍色虛線是對手的路線${ride.game ? '。點畫面跳躍，吃金幣、躲炸彈' : ''}`, 3600, true); }
-  else if (ride.game) say('🎮 點畫面／空白鍵跳躍（可二段跳）：吃 🪙 金幣和 🧧 紅包，跳過 💣 利空炸彈！', 4500, true);
-  else say(`🎢 ${track.data.displayName}，${fmtDate(track.times[0])} 出發！點下方小地圖可以跳到任一天`, 3200, true);
+  if (track.rival) { ride.lead = 0; unlock('duel'); say(L(`⚔️ ${track.data.zhName} vs ${track.rival.name}，同一天出發！藍色虛線是對手的路線${ride.game ? '。點畫面跳躍，吃金幣、躲炸彈' : ''}`,
+    `⚔️ ${track.data.zhName} vs ${track.rival.name}, leaving on the same day! The blue dashed line is the rival${ride.game ? '. Tap to jump, grab coins, dodge bombs' : ''}`), 3600, true); }
+  else if (ride.game) say(L('🎮 點畫面／空白鍵跳躍（可二段跳）：吃 🪙 金幣和 🧧 紅包，跳過 💣 利空炸彈！', '🎮 Tap or press space to jump (twice for a double jump). Grab 🪙 coins and 🧧 red envelopes, clear the 💣 bad-news bombs!'), 4500, true);
+  else say(L(`🎢 ${track.data.displayName}，${fmtDate(track.times[0])} 出發！點下方小地圖可以跳到任一天`, `🎢 ${track.data.displayName} departs ${fmtDate(track.times[0])}! Tap the minimap to jump to any day`), 3200, true);
 }
 
 function updateScoreHUD() {
@@ -990,7 +1002,7 @@ function updateScoreHUD() {
   $('hudHearts').textContent = '❤️'.repeat(ride.hearts) + '🖤'.repeat(Math.max(0, 3 - ride.hearts));
   $('hudScore').textContent = ride.score.toLocaleString();
   const mult = comboMult();
-  $('hudCombo').textContent = ride.combo >= 2 ? `${ride.combo} 連擊 ×${mult}` : '';
+  $('hudCombo').textContent = ride.combo >= 2 ? L(`${ride.combo} 連擊 ×${mult}`, `${ride.combo} combo ×${mult}`) : '';
 }
 const comboMult = () => Math.min(5, 1 + Math.floor(ride.combo / 5));
 
@@ -1016,7 +1028,7 @@ function gameStep(dt) {
       ride.hearts--; ride.hits++; ride.combo = 0; ride.inv = 1.6;
       sfx.boom(); firework(it.x, it.y - 4);
       popText(it.x, it.y - 10, '-1', '#ff4757');
-      say(['💥 踩到利空！', '💥 被倒貨了！', '💥 黑天鵝來襲！'][ride.hits % 3], 1800, true);
+      say(L(['💥 踩到利空！', '💥 被倒貨了！', '💥 黑天鵝來襲！'], ['💥 Bad news hit!', '💥 Someone dumped on you!', '💥 Black swan!'])[ride.hits % 3], 1800, true);
       if (ride.hearts <= 0) { updateScoreHUD(); return finishRide(true); }
     } else {
       if (ride.t - ride.lastCoin < 1.6) ride.combo++; else ride.combo = 1;
@@ -1028,8 +1040,8 @@ function gameStep(dt) {
       else if (it.type === 'hongbao') { pts = 88 * m; col = '#ff5a68'; sfx.chime(); }
       else {
         const r = Math.random();
-        if (r < 0.4 && ride.hearts < 3) { ride.hearts++; popText(it.x, it.y - 12, '+1UP', '#ff7aa8'); say('🍀 神秘箱：多一條命！', 2000, true); }
-        else { pts = 300; say('🍀 神秘箱：AI 給你 300 分！', 2000, true); }
+        if (r < 0.4 && ride.hearts < 3) { ride.hearts++; popText(it.x, it.y - 12, '+1UP', '#ff7aa8'); say(L('🍀 神秘箱：多一條命！', '🍀 Mystery box: extra life!'), 2000, true); }
+        else { pts = 300; say(L('🍀 神秘箱：AI 給你 300 分！', '🍀 Mystery box: 300 points!'), 2000, true); }
         sfx.chime(); col = '#b57bff';
       }
       if (pts) { ride.score += pts; popText(it.x, it.y - 6, `+${pts}`, col); }
@@ -1043,19 +1055,19 @@ function gameStep(dt) {
 function renderOracle() {
   const p = track.pred, last = p.last;
   const up = Math.round(p.pUp * 100);
-  const unit = track.weekly ? '週' : '個交易日';
+  const unit = track.weekly ? L('週', 'weeks') : L('個交易日', 'trading days');
   const r = p.median / last - 1;
-  const st = p.stance === '偏多' ? 'up' : p.stance === '偏空' ? 'down' : '';
+  const st = p.tone > 0 ? 'up' : p.tone < 0 ? 'down' : '';
   $('oracleMini').innerHTML = `
-    <div class="o-head"><svg><use href="#i-spark"/></svg><span class="o-long">AI 走勢推演 · 未來 ${p.horizon} ${unit}</span><span class="o-short">AI 推演</span><b class="${cls(r)}">${fmtPct(r, 1)}</b></div>
+    <div class="o-head"><svg><use href="#i-spark"/></svg><span class="o-long">${L('AI 走勢推演 · 未來', 'AI projection · next')} ${p.horizon} ${unit}</span><span class="o-short">${L('AI 推演', 'AI projection')}</span><b class="${cls(r)}">${fmtPct(r, 1)}</b></div>
     <div class="o-body">
-      <div class="o-top"><span class="o-stance ${st}">${p.stance}</span><span>中位數 <b class="${cls(r)}">${fmtP(p.median)}</b></span></div>
+      <div class="o-top"><span class="o-stance ${st}">${p.stance}</span><span>${L('中位數', 'Median')} <b class="${cls(r)}">${fmtP(p.median)}</b></span></div>
       <div class="bar2"><i style="width:${up}%"></i><i style="width:${100 - up}%"></i></div>
-      <div class="o-row"><span>上漲機率</span><b class="up">${up}%</b><span>下跌機率</span><b class="down">${100 - up}%</b></div>
-      <div class="o-row"><span>80% 區間</span><b>${fmtP(p.p10)} ~ ${fmtP(p.p90)}</b></div>
+      <div class="o-row"><span>${L('上漲機率', 'Chance up')}</span><b class="up">${up}%</b><span>${L('下跌機率', 'Chance down')}</span><b class="down">${100 - up}%</b></div>
+      <div class="o-row"><span>${L('80% 區間', '80% range')}</span><b>${fmtP(p.p10)} ~ ${fmtP(p.p90)}</b></div>
       <div class="o-chips">${p.signals.map((g) => `<span class="${g.tone > 0 ? 'up' : g.tone < 0 ? 'down' : ''}">${g.k} <b>${g.v}</b></span>`).join('')}</div>
       <div class="o-read">${p.read}</div>
-      <div class="tiny">600 條蒙地卡羅模擬＋均線、RSI、動能。統計推估，不是預測保證，也不構成投資建議。</div>
+      <div class="tiny">${L('600 條蒙地卡羅模擬＋均線、RSI、動能。統計推估，不是預測保證，也不構成投資建議。', '600 Monte Carlo paths plus moving averages, RSI and momentum. A statistical toy, not a forecast and not investment advice.')}</div>
     </div>`;
 }
 // 左上資訊卡高度會變，把實際底部交給 CSS，下方元件才不會疊上去
@@ -1086,7 +1098,7 @@ function onNewDay(d) {
   const dd = Math.min(d, track.T - 1);
   const price = closes[dd];
   const chg = dd > 0 ? price / closes[dd - 1] - 1 : 0;
-  $('hudDate').textContent = (dd >= N ? '🔮 預測 ' : '') + dayText(dd);
+  $('hudDate').textContent = (dd >= N ? L('🔮 預測 ', '🔮 Projected ') : '') + dayText(dd);
   $('hudPrice').textContent = fmtP(price);
   $('hudPrice').className = cls(chg);
   $('hudChg').textContent = fmtPct(chg);
@@ -1096,10 +1108,11 @@ function onNewDay(d) {
   $('hudRet').className = cls(ret);
   if (track.rival) {
     const gap = (price - track.rival.norm[dd]) / closes[0]; // 差幾個百分點的報酬
-    $('vsCard').innerHTML = `⚔️ ${Math.abs(gap) < 0.0005 ? `跟${track.rival.name}平手` : `${gap > 0 ? '領先' : '落後'}${track.rival.name}`} <b class="${cls(gap)}">${(Math.abs(gap) * 100).toFixed(1)}%</b>`;
+    $('vsCard').innerHTML = `⚔️ ${Math.abs(gap) < 0.0005 ? L(`跟${track.rival.name}平手`, `Tied with ${track.rival.name}`) : L(`${gap > 0 ? '領先' : '落後'}${track.rival.name}`, `${gap > 0 ? 'Ahead of' : 'Behind'} ${track.rival.name}`)} <b class="${cls(gap)}">${(Math.abs(gap) * 100).toFixed(1)}%</b>`;
     const lead = gap > 0.01 ? 1 : gap < -0.01 ? -1 : ride.lead;
     if (dd < N && lead !== ride.lead) {
-      if (ride.lead) say(lead > 0 ? pick([`🏁 超車！${track.data.zhName}衝到前面了`, `💨 ${track.data.zhName}後來居上，換${track.rival.name}吃灰塵`]) : pick([`😱 被${track.rival.name}超車了！`, `🫠 ${track.rival.name}從旁邊呼嘯而過`]), 2600, true);
+      if (ride.lead) say(lead > 0 ? pick(L([`🏁 超車！${track.data.zhName}衝到前面了`, `💨 ${track.data.zhName}後來居上，換${track.rival.name}吃灰塵`], [`🏁 ${track.data.zhName} takes the lead!`, `💨 ${track.data.zhName} leaves ${track.rival.name} in the dust`]))
+        : pick(L([`😱 被${track.rival.name}超車了！`, `🫠 ${track.rival.name}從旁邊呼嘯而過`], [`😱 ${track.rival.name} just passed you!`, `🫠 ${track.rival.name} flies right by`])), 2600, true);
       ride.lead = lead;
     }
   }
@@ -1108,7 +1121,8 @@ function onNewDay(d) {
     if (!ride.inFuture) {
       ride.inFuture = true;
       unlock('future');
-      say(masked() ? '🔮 真實走勢到這裡，接下來是 AI 推演。想好是哪一檔了嗎？' : '📈 駛過「今天」：接下來是 AI 推演的可能走勢（600 條模擬取中位數），沒有支架，僅供參考', 4200, true);
+      say(masked() ? L('🔮 真實走勢到這裡，接下來是 AI 推演。想好是哪一檔了嗎？', '🔮 Real prices end here, the rest is an AI projection. Made up your mind yet?')
+        : L('📈 駛過「今天」：接下來是 AI 推演的可能走勢（600 條模擬取中位數），沒有支架，僅供參考', '📈 Past "today": from here on it is one possible path (median of 600 simulations). No supports, for fun only'), 4200, true);
       checkGuess(closes[N - 1] / closes[0] - 1);
     }
     return;
@@ -1135,7 +1149,7 @@ function onNewDay(d) {
         sfx.boom();
       }
       if (ride.highs % 2 === 0 && ride.cars.length < 10) addCar();
-      else if (ride.highs === 1 || ride.highs % 8 === 0) say(`🎆 創區間新高 ${fmtP(price)}！第 ${ride.highs} 次`);
+      else if (ride.highs === 1 || ride.highs % 8 === 0) say(L(`🎆 創區間新高 ${fmtP(price)}！第 ${ride.highs} 次`, `🎆 New high at ${fmtP(price)}! That is number ${ride.highs}`));
     }
   }
   ride.maxDD = Math.min(ride.maxDD, price / ride.runMax - 1);
@@ -1143,15 +1157,15 @@ function onNewDay(d) {
   if (!gap && chg <= (weekly ? -0.06 : -0.03) && ride.cars.length > 1) dropCar(chg);
   const ahead = Math.min(N - 1, dd + 6);
   const fwd = closes[ahead] / price - 1;
-  const u = weekly ? '週' : '日';
-  if (gap) say(chg < 0 ? `✂️ 除權息缺口 ${fmtPct(chg)}：股價往下跳，配到的股利會補回來` : `🔼 跳空缺口 ${fmtPct(chg)}（減資、分割後恢復交易之類）`, 3200, true);
-  else if (us && !weekly && Math.abs(chg) >= 0.095) say(chg > 0 ? `🚀 ${dayText(dd)} 單日狂飆 ${fmtPct(chg)}！美股沒有漲停這回事` : `🕳️ 單日崩跌 ${fmtPct(chg)}！美股沒有跌停，跌多深算多深`, 3000, true);
-  else if (!weekly && Math.abs(chg) >= 0.095) { say(chg > 0 ? `🧨 ${dayText(dd)} 漲停！${fmtPct(chg)}` : `🕳️ 跌停！${fmtPct(chg)}，有人在尖叫`, 3000, true) }
-  else if (chg <= (weekly ? -0.08 : -0.04)) { say(`📉 單${u}重挫 ${fmtPct(chg)}，自由落體！`) }
-  else if (chg >= (weekly ? 0.08 : 0.04)) say(`📈 單${u}大漲 ${fmtPct(chg)}，衝啊！`);
-  else if (fwd <= -0.08) say(`⚠️ 前方 ${ahead - dd} ${weekly ? '週' : '天'}累跌 ${fmtPct(fwd, 1)}，抓緊扶手！`);
-  else if (fwd >= 0.08) say(`⛰️ 前方是一段 ${fmtPct(fwd, 1)} 的爬坡，喀喀喀喀…`);
-  else if (price / ride.runMax - 1 < -0.15 && Math.random() < 0.05) say(`🌧️ 距高點已跌 ${fmtPct(price / ride.runMax - 1, 1)}，開始下雨了`);
+  const u = weekly ? L('週', 'week') : L('日', 'day');
+  if (gap) say(chg < 0 ? L(`✂️ 除權息缺口 ${fmtPct(chg)}：股價往下跳，配到的股利會補回來`, `✂️ Ex-dividend gap ${fmtPct(chg)}: the price steps down, the dividend makes up for it`) : L(`🔼 跳空缺口 ${fmtPct(chg)}（減資、分割後恢復交易之類）`, `🔼 Price gap ${fmtPct(chg)} (trading resumed after a capital change)`), 3200, true);
+  else if (us && !weekly && Math.abs(chg) >= 0.095) say(chg > 0 ? L(`🚀 ${dayText(dd)} 單日狂飆 ${fmtPct(chg)}！美股沒有漲停這回事`, `🚀 ${dayText(dd)}: up ${fmtPct(chg)} in one day!`) : L(`🕳️ 單日崩跌 ${fmtPct(chg)}！美股沒有跌停，跌多深算多深`, `🕳️ Down ${fmtPct(chg)} in one day! Nothing below but air`), 3000, true);
+  else if (!weekly && Math.abs(chg) >= 0.095) { say(chg > 0 ? L(`🧨 ${dayText(dd)} 漲停！${fmtPct(chg)}`, `🧨 ${dayText(dd)}: limit up! ${fmtPct(chg)}`) : L(`🕳️ 跌停！${fmtPct(chg)}，有人在尖叫`, `🕳️ Limit down! ${fmtPct(chg)}. Someone is screaming`), 3000, true) }
+  else if (chg <= (weekly ? -0.08 : -0.04)) { say(L(`📉 單${u}重挫 ${fmtPct(chg)}，自由落體！`, `📉 ${fmtPct(chg)} in one ${u}. Free fall!`)) }
+  else if (chg >= (weekly ? 0.08 : 0.04)) say(L(`📈 單${u}大漲 ${fmtPct(chg)}，衝啊！`, `📈 ${fmtPct(chg)} in one ${u}. Here we go!`));
+  else if (fwd <= -0.08) say(L(`⚠️ 前方 ${ahead - dd} ${weekly ? '週' : '天'}累跌 ${fmtPct(fwd, 1)}，抓緊扶手！`, `⚠️ ${fmtPct(fwd, 1)} over the next ${n(ahead - dd, u)}. Hold on tight!`));
+  else if (fwd >= 0.08) say(L(`⛰️ 前方是一段 ${fmtPct(fwd, 1)} 的爬坡，喀喀喀喀…`, `⛰️ A ${fmtPct(fwd, 1)} climb ahead. Clack, clack, clack…`));
+  else if (price / ride.runMax - 1 < -0.15 && Math.random() < 0.05) say(L(`🌧️ 距高點已跌 ${fmtPct(price / ride.runMax - 1, 1)}，開始下雨了`, `🌧️ ${fmtPct(price / ride.runMax - 1, 1)} from the peak, and now it is raining`));
 }
 
 // ---------- 車廂上下車 ----------
@@ -1160,11 +1174,15 @@ function addCar() {
   const p = pick(BOARDERS);
   ride.cars.push(p);
   const n = ride.cars.length;
-  const lines = {
+  const lines = L({
     '🥬': [`🥬 韭菜看到新高衝進來了！列車接到 ${n} 節`, `🥬 又一顆韭菜上車，排隊等著被割（${n} 節）`],
     '🧑': [`🧑 上班族看到新聞追高上車，現在 ${n} 節`, `🧑 「我同事說會漲」——第 ${n} 節車廂已掛上`],
     '👵': [`👵 菜籃族阿嬤也上車了，列車 ${n} 節`, track.data.us ? `👵 阿嬤：「複委託我早就開好了」（${n} 節）` : `👵 阿嬤：「台積電我從 50 塊抱到現在」（${n} 節）`],
-  }[p] || [`${p} 連路過的都忍不住上車，共 ${n} 節`];
+  }, {
+    '🥬': [`🥬 A leek (Taiwan slang for a retail trader who keeps getting cut) hops on. ${n} cars now`, `🥬 Another leek jumps in at the top. ${n} cars`],
+    '🧑': [`🧑 Someone read the news and bought the high. ${n} cars now`, `🧑 "My coworker says it will go up." Car ${n} is hooked on`],
+    '👵': [`👵 Grandma is on board too. ${n} cars`, `👵 Grandma: "I have held this for thirty years." ${n} cars`],
+  })[p] || [L(`${p} 連路過的都忍不住上車，共 ${n} 節`, `${p} Even passers-by cannot resist. ${n} cars`)];
   say(pick(lines), 2600, true);
   sfx.blip?.(400, 900, 0.18, 'square', 0.07);
   if (n >= 10) unlock('crowd');
@@ -1176,7 +1194,8 @@ function dropCar(chg) {
   const x = xAtS(Math.max(0, ride.s - k * 9.5)), y = yAtX(x);
   fallen.push({ x, y, vx: -25 - Math.random() * 20, vy: -70, ang: carAng[k], va: -3 - Math.random() * 4, pax: p, life: 0 });
   const n = ride.cars.length;
-  say(pick([`🏃 停損下車！跌了 ${fmtPct(chg, 1)}，列車剩 ${n} 節`, `💸 受不了洗盤，最後一節直接脫鉤（剩 ${n} 節）`, `🫠 被甩下車了……剩 ${n} 節，抱緊的才是贏家？`, `${p} 喊著「我早就說會跌」跳車了，剩 ${n} 節`]), 2600, true);
+  say(pick(L([`🏃 停損下車！跌了 ${fmtPct(chg, 1)}，列車剩 ${n} 節`, `💸 受不了洗盤，最後一節直接脫鉤（剩 ${n} 節）`, `🫠 被甩下車了……剩 ${n} 節，抱緊的才是贏家？`, `${p} 喊著「我早就說會跌」跳車了，剩 ${n} 節`],
+    [`🏃 Stop loss! ${fmtPct(chg, 1)} and out. Cars left: ${n}`, `💸 Could not take the shakeout. The last car comes loose (${n} left)`, `🫠 Thrown off the train… ${n} left. Do diamond hands win?`, `${p} yells "I knew it!" and jumps. Cars left: ${n}`])), 2600, true);
   sfx.hop?.();
 }
 function drawFallingCars(dt, camX) {
@@ -1274,8 +1293,8 @@ function arriveEnd() {
   let left = auto ? 6 : 0;
   const hint = () => {
     $('ecHint').textContent = auto
-      ? `${left} 秒後自動選：AI 推演上漲機率 ${(track.pred.pUp * 100).toFixed(0)}%，${pick === 'fly' ? '衝天' : '跳下去'}`
-      : '選一個，然後看結算';
+      ? L(`${left} 秒後自動選：AI 推演上漲機率 ${(track.pred.pUp * 100).toFixed(0)}%，${pick === 'fly' ? '衝天' : '跳下去'}`, `Auto-pick in ${left}s: the AI gives ${(track.pred.pUp * 100).toFixed(0)}% up, so we ${pick === 'fly' ? 'blast off' : 'drop'}`)
+      : L('選一個，然後看結算', 'Pick one, then see your results');
   };
   hint();
   $('endChoice').classList.remove('hidden');
@@ -1289,8 +1308,8 @@ function startOutro(kind) {
   mode = 'outro';
   ride.outro = { kind, t: 0, next: 0, boomed: false };
   ride.bubble = kind === 'fly' ? '$' : '!!';
-  if (kind === 'fly') { unlock('liftoff'); say('🚀 點火！整列車直接衝出軌道，飛向外太空！', 2500, true); sfx.chime(); }
-  else { unlock('freefall'); say('🕳️ 軌道斷了！全車一起自由落體——啊啊啊啊！', 2500, true); sfx.scream(1.2); }
+  if (kind === 'fly') { unlock('liftoff'); say(L('🚀 點火！整列車直接衝出軌道，飛向外太空！', '🚀 Ignition! The whole train leaves the rails for outer space!'), 2500, true); sfx.chime(); }
+  else { unlock('freefall'); say(L('🕳️ 軌道斷了！全車一起自由落體——啊啊啊啊！', '🕳️ The track is gone! Everybody falls. Aaaaah!'), 2500, true); sfx.scream(1.2); }
 }
 function outroStep(dt) {
   const o = ride.outro;
@@ -1337,7 +1356,7 @@ function jumpToDay(d) {
   fallen.length = 0;
   ride.jumped = true;
   unlock('timewarp');
-  say(d >= N ? '⏩ 跳到 AI 推演區：接下來是可能的未來走勢' : `⏩ 跳到${masked() ? '' : ' '}${dayText(d)}`, 1600, true);
+  say(d >= N ? L('⏩ 跳到 AI 推演區：接下來是可能的未來走勢', '⏩ Into the AI projection: one possible future') : L(`⏩ 跳到${masked() ? '' : ' '}${dayText(d)}`, `⏩ Jumped to ${dayText(d)}`), 1600, true);
 }
 let mmDrag = false, mmLast = -1;
 mm.addEventListener('pointerdown', (e) => {
@@ -1417,81 +1436,86 @@ function showSummary({ gameOver, ret, bonus, best, isBest }) {
   const st = periodStats(track.closes.slice(0, track.N), track.weekly, track.data.us);
   const rv = track.rival && { ...track.rival, ...periodStats(track.rival.closes, track.weekly, isUS(track.rival.code)) };
   const vsWin = rv && Math.round(ret * 1000) - Math.round(rv.ret * 1000); // 以顯示的小數一位為準
-  const headline = rv && (vsWin === 0 ? '平手！' : `${vsWin > 0 ? track.data.zhName : rv.name}贏了 ${(Math.abs(vsWin) / 10).toFixed(1)} 個百分點`);
+  const headline = rv && (vsWin === 0 ? L('平手！', 'A tie!') : `${vsWin > 0 ? track.data.zhName : rv.name}${L('贏了 ', ' wins by ')}${(Math.abs(vsWin) / 10).toFixed(1)}${L(' 個百分點', ' points')}`);
   const { N, data, pred } = track;
-  const unit = track.weekly ? '週' : '日';
+  const wk = track.weekly, unit = wk ? '週' : '日';
+  const called = ui.guess === 'up' ? L('漲上去', 'up') : L('跌下來', 'down');
   const g = ride.guessResult;
   const gameBox = ride.game ? `<div class="gamebox">
-      <div><span>🎮 分數</span><b>${ride.score.toLocaleString()}</b>${isBest ? '<em>新紀錄！</em>' : `<small>最佳 ${best.toLocaleString()}</small>`}</div>
-      <div><span>🪙 金幣</span><b>${ride.coins}</b></div>
-      <div><span>🔥 最高連擊</span><b>${ride.maxCombo}</b></div>
-      <div><span>💣 被炸</span><b>${ride.hits}</b></div>
-      ${gameOver ? '' : `<div><span>💰 持股＋存活獎金</span><b>+${bonus.toLocaleString()}</b></div>`}
+      <div><span>🎮 ${L('分數', 'Score')}</span><b>${ride.score.toLocaleString()}</b>${isBest ? `<em>${L('新紀錄！', 'New best!')}</em>` : `<small>${L('最佳', 'best')} ${best.toLocaleString()}</small>`}</div>
+      <div><span>🪙 ${L('金幣', 'Coins')}</span><b>${ride.coins}</b></div>
+      <div><span>🔥 ${L('最高連擊', 'Top combo')}</span><b>${ride.maxCombo}</b></div>
+      <div><span>💣 ${L('被炸', 'Bombs hit')}</span><b>${ride.hits}</b></div>
+      ${gameOver ? '' : `<div><span>💰 ${L('持股＋存活獎金', 'Holding + survival bonus')}</span><b>+${bonus.toLocaleString()}</b></div>`}
     </div>` : '';
   const my = data.mystery, rec = my && record(my);
   const guessLine = my ? `<div class="gamebox">
-      <div><span>🕵️ 第 ${my.n} 題</span><b>${marks(rec)}</b></div>
-      <div><span>🔥 連續猜中</span><b>${rec.streak} 天</b><small>最佳 ${rec.best}</small></div>
-      <div><span>🎯 猜中率</span><b>${Math.round((rec.wins / rec.played) * 100)}%</b><small>${rec.wins}/${rec.played}</small></div>
-    </div><div class="muted">每天午夜 12 點換新題，全站同一題。</div>` : ui.guess === 'skip' ? '這趟沒有猜，純坐。' : g ? `✅ 你猜「${ui.guess === 'up' ? '漲上去' : '跌下來'}」—— 猜對了！累積猜對 ${store.state.correct} 次` : `❌ 你猜「${ui.guess === 'up' ? '漲上去' : '跌下來'}」—— 市場不同意，下次再來。`;
+      <div><span>🕵️ ${L(`第 ${my.n} 題`, `Puzzle #${my.n}`)}</span><b>${marks(rec)}</b></div>
+      <div><span>🔥 ${L('連續猜中', 'Streak')}</span><b>${L(`${rec.streak} 天`, n(rec.streak, 'day'))}</b><small>${L('最佳', 'best')} ${rec.best}</small></div>
+      <div><span>🎯 ${L('猜中率', 'Solve rate')}</span><b>${Math.round((rec.wins / rec.played) * 100)}%</b><small>${rec.wins}/${rec.played}</small></div>
+    </div><div class="muted">${L('每天午夜 12 點換新題，全站同一題。', 'A new puzzle every day at midnight Taipei time. Everyone gets the same one.')}</div>` : ui.guess === 'skip' ? L('這趟沒有猜，純坐。', 'No guess this time, just the ride.')
+    : g ? L(`✅ 你猜「${called}」—— 猜對了！累積猜對 ${store.state.correct} 次`, `✅ You called it: ${called}! Correct guesses so far: ${store.state.correct}`) : L(`❌ 你猜「${called}」—— 市場不同意，下次再來。`, `❌ You said ${called}. The market disagreed. Next time!`);
   $('summary').innerHTML = `
-    <h2>${gameOver ? '出軌了！💥 Game Over' : my ? (rec.win ? `🎉 猜中了，就是${data.zhName}！` : `🫠 答案是${data.zhName}`) : rv ? '⚔️ ' + headline : ret >= 0 ? '抵達終點！這趟有賺 🎉' : '抵達終點……這趟被套 🫠'}</h2>
-    <div class="muted">${data.displayName} · ${fmtDate(track.times[0])} → ${fmtDate(track.times[N - 1])}${data.simulated ? ' · 模擬資料' : ''}${ride.outro ? (ride.outro.kind === 'fly' ? ' · 🚀 最後一飛衝天' : ' · 🕳️ 最後直接掉下去') : ''}</div>
+    <h2>${gameOver ? L('出軌了！💥 Game Over', 'Derailed! 💥 Game over') : my ? (rec.win ? L(`🎉 猜中了，就是${data.zhName}！`, `🎉 Solved! It was ${data.zhName}`) : L(`🫠 答案是${data.zhName}`, `🫠 It was ${data.zhName}`)) : rv ? '⚔️ ' + headline : ret >= 0 ? L('抵達終點！這趟有賺 🎉', 'You made it, and in profit 🎉') : L('抵達終點……這趟被套 🫠', 'You made it… but underwater 🫠')}</h2>
+    <div class="muted">${data.displayName} · ${fmtDate(track.times[0])} → ${fmtDate(track.times[N - 1])}${data.simulated ? L(' · 模擬資料', ' · simulated data') : ''}${ride.outro ? (ride.outro.kind === 'fly' ? L(' · 🚀 最後一飛衝天', ' · 🚀 blasted off') : L(' · 🕳️ 最後直接掉下去', ' · 🕳️ fell into the void')) : ''}</div>
     ${gameBox}${my ? guessLine : ''}
-    ${rv ? `<div class="vsbox">${[[data.zhName, data.code, st, vsWin > 0], [rv.name, rv.code, rv, vsWin < 0]].map(([n, c, x, w]) => `<div class="${w ? 'win' : ''}"><span>${w ? '🏆 ' : ''}${n} <small>${c}</small></span><b class="${cls(x.ret)}">${fmtPct(x.ret, 1)}</b><small>最大回檔 ${fmtPct(x.mdd, 1)}</small></div>`).join('')}</div>
-    <div class="muted">兩檔都把股利加回去算（還原權息），未扣手續費和稅。${data.fx ? '台股用台幣、美股用美元計算，沒有換匯。' : ''}過去表現不代表未來。</div>` : ''}
+    ${rv ? `<div class="vsbox">${[[data.zhName, data.code, st, vsWin > 0], [rv.name, rv.code, rv, vsWin < 0]].map(([n, c, x, w]) => `<div class="${w ? 'win' : ''}"><span>${w ? '🏆 ' : ''}${n} <small>${c}</small></span><b class="${cls(x.ret)}">${fmtPct(x.ret, 1)}</b><small>${L('最大回檔', 'Max drawdown')} ${fmtPct(x.mdd, 1)}</small></div>`).join('')}</div>
+    <div class="muted">${L(`兩檔都把股利加回去算（還原權息），未扣手續費和稅。${data.fx ? '台股用台幣、美股用美元計算，沒有換匯。' : ''}過去表現不代表未來。`, `Dividends are added back for both; fees and taxes are not deducted. ${data.fx ? 'Each stock is measured in its own currency, with no conversion. ' : ''}Past performance does not predict the future.`)}</div>` : ''}
     ${sparkline()}
     <div class="stats">
-      <div class="stat"><span>${rv ? '含息報酬' : '期間漲跌'}</span><b class="${cls(ret)}">${fmtPct(ret, 1)}</b></div>
-      <div class="stat"><span>最大回檔</span><b class="down">${fmtPct(st.mdd, 1)}</b></div>
-      <div class="stat"><span>創新高次數</span><b>${st.highs} 🎆</b></div>
-      <div class="stat"><span>最大單${unit}漲幅</span><b class="up">${fmtPct(st.best, 1)}</b></div>
-      <div class="stat"><span>最大單${unit}跌幅</span><b class="down">${fmtPct(st.worst, 1)}</b></div>
-      <div class="stat"><span>尖叫次數</span><b>${ride.screams} 😱</b></div>
-      <div class="stat"><span>最高時速</span><b>${ride.topV.toFixed(0)} km/h</b></div>
-      <div class="stat"><span>G 力範圍</span><b>${ride.minG.toFixed(1)} ~ ${ride.maxG.toFixed(1)}</b></div>
-      <div class="stat"><span>搭乘時間</span><b>${ride.t.toFixed(0)} 秒</b></div>
+      <div class="stat"><span>${rv ? L('含息報酬', 'Total return') : L('期間漲跌', 'Price change')}</span><b class="${cls(ret)}">${fmtPct(ret, 1)}</b></div>
+      <div class="stat"><span>${L('最大回檔', 'Max drawdown')}</span><b class="down">${fmtPct(st.mdd, 1)}</b></div>
+      <div class="stat"><span>${L('創新高次數', 'New highs')}</span><b>${st.highs} 🎆</b></div>
+      <div class="stat"><span>${L(`最大單${unit}漲幅`, wk ? 'Best week' : 'Best day')}</span><b class="up">${fmtPct(st.best, 1)}</b></div>
+      <div class="stat"><span>${L(`最大單${unit}跌幅`, wk ? 'Worst week' : 'Worst day')}</span><b class="down">${fmtPct(st.worst, 1)}</b></div>
+      <div class="stat"><span>${L('尖叫次數', 'Screams')}</span><b>${ride.screams} 😱</b></div>
+      <div class="stat"><span>${L('最高時速', 'Top speed')}</span><b>${ride.topV.toFixed(0)} km/h</b></div>
+      <div class="stat"><span>${L('G 力範圍', 'G-force range')}</span><b>${ride.minG.toFixed(1)} ~ ${ride.maxG.toFixed(1)}</b></div>
+      <div class="stat"><span>${L('搭乘時間', 'Ride time')}</span><b>${ride.t.toFixed(0)} ${L('秒', 's')}</b></div>
     </div>
     ${my ? '' : `<div>${guessLine}</div>
-    <div class="verdict"><b>AI 走勢推演・${pred.stance}</b>：${pred.horizon} 個${unit}後中位數 <b class="${cls(pred.median - pred.last)}">${fmtP(pred.median)}（${fmtPct(pred.median / pred.last - 1, 1)}）</b>，
-      上漲機率 ${(pred.pUp * 100).toFixed(0)}%，80% 區間 ${fmtP(pred.p10)} ~ ${fmtP(pred.p90)}。<br>${pred.read}</div>`}
-    ${ride.newAch.length ? `<div class="muted" style="margin-top:10px">這趟解鎖的成就</div><div class="newach">${ride.newAch.map((a) => `<div><span class="gicon sm">${a.ico}</span>${a.name}</div>`).join('')}</div>` : ''}
-    <div class="btnrow">${my ? '<button class="primary" id="shareBtn"><svg><use href="#i-share"/></svg> 分享戰績（不爆雷）</button><button id="againBtn">看有名字的版本</button>' : '<button class="primary" id="againBtn">再坐一次</button><button id="shareBtn"><svg><use href="#i-share"/></svg> 分享這趟</button>'}<button id="cardBtn" class="${my ? 'hidden' : ''}">📸 成績圖卡</button><button id="otherBtn">換一檔</button></div>
+    <div class="verdict"><b>${L('AI 走勢推演', 'AI projection')}${L('・', ': ')}${pred.stance}</b>${L('：', ', ')}${L(`${pred.horizon} ${wk ? '週' : '個交易日'}後中位數`, `median in ${pred.horizon} ${wk ? 'weeks' : 'trading days'}`)} <b class="${cls(pred.median - pred.last)}">${fmtP(pred.median)}${L('（', ' (')}${fmtPct(pred.median / pred.last - 1, 1)}${L('）', ')')}</b>${L('，', ', ')}
+      ${L('上漲機率', 'chance up')} ${(pred.pUp * 100).toFixed(0)}%${L('，80% 區間', ', 80% range')} ${fmtP(pred.p10)} ~ ${fmtP(pred.p90)}${L('。', '.')}<br>${pred.read}</div>`}
+    ${ride.newAch.length ? `<div class="muted" style="margin-top:10px">${L('這趟解鎖的成就', 'Unlocked on this ride')}</div><div class="newach">${ride.newAch.map((a) => `<div><span class="gicon sm">${a.ico}</span>${a.name}</div>`).join('')}</div>` : ''}
+    <div class="btnrow">${my ? `<button class="primary" id="shareBtn"><svg><use href="#i-share"/></svg> ${L('分享戰績（不爆雷）', 'Share (no spoilers)')}</button><button id="againBtn">${L('看有名字的版本', 'Ride it unmasked')}</button>` : `<button class="primary" id="againBtn">${L('再坐一次', 'Ride again')}</button><button id="shareBtn"><svg><use href="#i-share"/></svg> ${L('分享這趟', 'Share')}</button>`}<button id="cardBtn" class="${my ? 'hidden' : ''}">📸 ${L('成績圖卡', 'Result card')}</button><button id="otherBtn">${L('換一檔', 'Another stock')}</button></div>
     <div id="cardBox" class="cardbox hidden"></div>
-    <a class="promo" href="https://sectools.tw/tools?utm_source=stockcoaster&amp;utm_medium=referral&amp;utm_campaign=summary" target="_blank" rel="noopener"><span class="gicon sm">🧰</span><span>還沒玩夠？<b>SecTools.tw</b> 有火車駕駛、飛行模擬、資安扭蛋機，免費隨點即玩</span><svg><use href="#i-arrow"/></svg></a>
-    <div class="disclaimer">股價資料來源：FinMind${data.us && !data.fx ? '（美股）' : `（原始資料：臺灣證券交易所、證券櫃檯買賣中心${data.fx ? '；另含美股' : ''}）`}，可能有延遲，已自動還原分割。AI 預測是統計玩具，純屬娛樂，不構成任何投資建議。<a href="${new URL('disclaimer/', APP_ROOT).href}">免責聲明</a>・<a href="${new URL('about/', APP_ROOT).href}">關於本站</a></div>`;
+    <a class="promo" href="https://sectools.tw/tools?utm_source=stockcoaster&amp;utm_medium=referral&amp;utm_campaign=summary" target="_blank" rel="noopener"><span class="gicon sm">🧰</span><span>${L('還沒玩夠？<b>SecTools.tw</b> 有火車駕駛、飛行模擬、資安扭蛋機，免費隨點即玩', 'Want more? <b>SecTools.tw</b> has a train simulator, a flight simulator and other free browser games')}</span><svg><use href="#i-arrow"/></svg></a>
+    <div class="disclaimer">${L(`股價資料來源：FinMind${data.us && !data.fx ? '（美股）' : `（原始資料：臺灣證券交易所、證券櫃檯買賣中心${data.fx ? '；另含美股' : ''}）`}，可能有延遲，已自動還原分割。AI 預測是統計玩具，純屬娛樂，不構成任何投資建議。`,
+    `Price data: FinMind${data.us && !data.fx ? '' : ' (original source: Taiwan Stock Exchange and Taipei Exchange)'}. It may be delayed; splits are adjusted. The AI projection is a statistical toy. Nothing here is investment advice. `)}<a href="${new URL('disclaimer/', APP_ROOT).href}">${L('免責聲明', 'Disclaimer')}</a>${L('・', ' · ')}<a href="${new URL('about/', APP_ROOT).href}">${L('關於本站', 'About')}</a></div>`;
   setTimeout(() => { $('summary').classList.remove('hidden'); document.body.classList.add('summary-open'); $('toasts').innerHTML = ''; $('oracleMini').classList.add('collapsed'); }, 1000);
   $('againBtn').onclick = my ? () => { goHome(); startDaily(); } : () => { $('summary').classList.add('hidden'); document.body.classList.remove('summary-open'); beginRide(); };
   $('otherBtn').onclick = goHome;
   $('shareBtn').onclick = async () => {
     const url = my ? new URL('daily/', APP_ROOT).href : shareURL();
-    const text = my ? `🕵️ 每日神秘股 #${my.n}　${rec.win ? rec.wrong.length + 1 : 'X'}/${TRIES}\n${marks(rec)}${rec.streak > 1 ? `\n🔥 連續猜中 ${rec.streak} 天` : ''}\n看走勢猜股票，你猜得到嗎？`
+    const text = my ? L(`🕵️ 每日神秘股 #${my.n}　${rec.win ? rec.wrong.length + 1 : 'X'}/${TRIES}\n${marks(rec)}${rec.streak > 1 ? `\n🔥 連續猜中 ${rec.streak} 天` : ''}\n看走勢猜股票，你猜得到嗎？`,
+        `🕵️ Daily Mystery Stock #${my.n} ${rec.win ? rec.wrong.length + 1 : 'X'}/${TRIES}\n${marks(rec)}${rec.streak > 1 ? `\n🔥 ${rec.streak}-day streak` : ''}\nCan you name the stock from its chart?`)
       : ride.game
-      ? `我在 ${data.displayName} 的股價雲霄飛車拿到 ${ride.score.toLocaleString()} 分（${ride.coins} 枚金幣、最高 ${ride.maxCombo} 連擊）🎮 你能超過嗎？`
-      : rv ? `⚔️ ${data.zhName} ${fmtPct(ret, 1)} vs ${rv.name} ${fmtPct(rv.ret, 1)}（含股利，${fmtDate(track.times[0])} 起）${headline}！你猜對了嗎？`
-      : `我剛坐完 ${data.displayName} 的股價雲霄飛車：期間 ${fmtPct(ret, 1)}、最大回檔 ${fmtPct(st.mdd, 1)}、尖叫 ${ride.screams} 次 🎢`;
+      ? L(`我在 ${data.displayName} 的股價雲霄飛車拿到 ${ride.score.toLocaleString()} 分（${ride.coins} 枚金幣、最高 ${ride.maxCombo} 連擊）🎮 你能超過嗎？`, `I scored ${ride.score.toLocaleString()} on the ${data.displayName} stock coaster (${n(ride.coins, 'coin')}, ${ride.maxCombo} combo) 🎮 Can you beat it?`)
+      : rv ? L(`⚔️ ${data.zhName} ${fmtPct(ret, 1)} vs ${rv.name} ${fmtPct(rv.ret, 1)}（含股利，${fmtDate(track.times[0])} 起）${headline}！你猜對了嗎？`, `⚔️ ${data.zhName} ${fmtPct(ret, 1)} vs ${rv.name} ${fmtPct(rv.ret, 1)} since ${fmtDate(track.times[0])}, dividends included. ${headline}. Did you call it?`)
+      : L(`我剛坐完 ${data.displayName} 的股價雲霄飛車：期間 ${fmtPct(ret, 1)}、最大回檔 ${fmtPct(st.mdd, 1)}、尖叫 ${ride.screams} 次 🎢`, `I just rode the ${data.displayName} stock chart as a roller coaster: ${fmtPct(ret, 1)}, max drawdown ${fmtPct(st.mdd, 1)}, ${n(ride.screams, 'scream')} 🎢`);
     try {
       if (navigator.share) await navigator.share({ title: document.title, text, url });
-      else { await navigator.clipboard.writeText(`${text}\n${url}`); toast('🔗', '已複製分享連結', url); }
+      else { await navigator.clipboard.writeText(`${text}\n${url}`); toast('🔗', L('已複製分享連結', 'Link copied'), url); }
     } catch { /* 使用者取消 */ }
   };
   $('cardBtn').onclick = () => {
     const box = $('cardBox');
     if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
+    const mddLabel = L('最大回檔', 'Max drawdown');
     const cv = drawCard({
       name: rv ? data.zhName : data.displayName, period: `${fmtDate(track.times[0])} – ${fmtDate(track.times[N - 1])}`,
       ret, closes: track.closes.slice(0, N), pax: ui.moon ? '🚀' : ui.pax, headline,
       rival: rv && { name: rv.name, ret: rv.ret, closes: rv.norm.slice(0, N), pax: rv.pax },
-      stats: ride.game ? [['分數', ride.score.toLocaleString(), '#ffb020'], ['最高連擊', `${ride.maxCombo}`], ['最大回檔', fmtPct(st.mdd, 1), '#34d980']]
-        : rv ? [[`${data.zhName}最大回檔`, fmtPct(st.mdd, 1), '#34d980'], [`${rv.name}最大回檔`, fmtPct(rv.mdd, 1), '#34d980'], ['尖叫次數', `${ride.screams}`]]
-          : [['最大回檔', fmtPct(st.mdd, 1), '#34d980'], ['創新高', `${st.highs} 次`], ['尖叫次數', `${ride.screams}`]],
+      stats: ride.game ? [[L('分數', 'Score'), ride.score.toLocaleString(), '#ffb020'], [L('最高連擊', 'Top combo'), `${ride.maxCombo}`], [mddLabel, fmtPct(st.mdd, 1), SDOWN]]
+        : rv ? [[L(`${data.zhName}最大回檔`, `${data.zhName} drawdown`), fmtPct(st.mdd, 1), SDOWN], [L(`${rv.name}最大回檔`, `${rv.name} drawdown`), fmtPct(rv.mdd, 1), SDOWN], [L('尖叫次數', 'Screams'), `${ride.screams}`]]
+          : [[mddLabel, fmtPct(st.mdd, 1), SDOWN], [L('創新高', 'New highs'), L(`${st.highs} 次`, `${st.highs}`)], [L('尖叫次數', 'Screams'), `${ride.screams}`]],
     });
     cv.toBlob((blob) => {
-      if (!blob) return toast('😵', '圖卡做不出來', '換個瀏覽器試試');
+      if (!blob) return toast('😵', L('圖卡做不出來', 'Could not make the card'), L('換個瀏覽器試試', 'Try another browser'));
       const file = new File([blob], `stockcoaster-${data.code}${rv ? '-vs-' + rv.code : ''}.png`, { type: 'image/png' });
       const url = URL.createObjectURL(blob);
       const canShare = navigator.canShare?.({ files: [file] });
-      box.innerHTML = `<img alt="${data.displayName} 成績圖卡" src="${url}"><div class="btnrow">${canShare ? '<button class="primary" id="cardShare">分享圖卡</button>' : ''}<a class="cardsave" href="${url}" download="${file.name}">存成圖片</a></div>`;
+      box.innerHTML = `<img alt="${data.displayName} ${L('成績圖卡', 'result card')}" src="${url}"><div class="btnrow">${canShare ? `<button class="primary" id="cardShare">${L('分享圖卡', 'Share card')}</button>` : ''}<a class="cardsave" href="${url}" download="${file.name}">${L('存成圖片', 'Save image')}</a></div>`;
       box.classList.remove('hidden');
       box.querySelector('img').onload = () => box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       if (canShare) $('cardShare').onclick = () => navigator.share({ files: [file], text: shareURL() }).catch(() => {});
@@ -1515,7 +1539,7 @@ function sparkline() {
   return `<svg class="spark" viewBox="0 0 ${W2} ${H2}" preserveAspectRatio="none">
     <polygon points="${band}" fill="rgba(181,123,255,.2)"/>
     ${rn.length ? `<polyline points="${rn.map((p, i) => `${X(i).toFixed(1)},${Y(p).toFixed(1)}`).join(' ')}" fill="none" stroke="#4cc9ff" stroke-width="2" stroke-dasharray="4 3"/>` : ''}
-    <polyline points="${real}" fill="none" stroke="${up ? '#ff4757' : '#2ed573'}" stroke-width="2"/>
+    <polyline points="${real}" fill="none" stroke="${up ? UP : DOWN}" stroke-width="2"/>
     <polyline points="${fut}" fill="none" stroke="#b57bff" stroke-width="2" stroke-dasharray="5 4"/>
   </svg>`;
 }
@@ -1551,7 +1575,7 @@ document.querySelector('#hud .controls').addEventListener('click', (e) => {
   if (b.id === 'btnPause') togglePause();
 });
 function setPauseBtn(p) {
-  $('btnPause').innerHTML = `<svg><use href="#${p ? 'i-play' : 'i-pause'}"/></svg><span>${p ? '好啦繼續' : '我要下車'}</span>`;
+  $('btnPause').innerHTML = `<svg><use href="#${p ? 'i-play' : 'i-pause'}"/></svg><span>${p ? L('好啦繼續', 'Fine, go on') : L('我要下車', 'Let me off')}</span>`;
 }
 function togglePause() {
   if (mode !== 'ride') return;
@@ -1561,7 +1585,8 @@ function togglePause() {
     sfx.silence();
     ride.pauses++;
     if (ride.pauses >= 5) unlock('chicken');
-    const lines = ['🛑 工作人員：先生，雲霄飛車中途不能下車喔', '🛑 停損？在雲霄飛車上？', '🛑 暫停中……市場可不會等你', '🛑 深呼吸，這只是 K 線', '🛑 你確定不是想抄底？'];
+    const lines = L(['🛑 工作人員：雲霄飛車中途不能下車喔', '🛑 停損？在雲霄飛車上？', '🛑 暫停中……市場可不會等你', '🛑 深呼吸，這只是 K 線', '🛑 你確定不是想抄底？'],
+      ['🛑 Staff: nobody gets off mid-ride', '🛑 A stop loss? On a roller coaster?', '🛑 Paused. The market will not wait for you', '🛑 Deep breath. It is only a chart', '🛑 Are you sure you are not trying to buy the dip?']);
     say(lines[(ride.pauses - 1) % lines.length], 3000, true);
   }
 }
@@ -1584,12 +1609,12 @@ addEventListener('keydown', (e) => {
     ui.moon = !ui.moon;
     drawLogo();
     if (mode === 'menu') remap(); // 地圖設成自動時，火箭模式直接上月球
-    toast('🚀', ui.moon ? 'To the Moon 模式啟動' : 'To the Moon 模式關閉', ui.moon ? '列車改裝火箭推進器：爬坡更輕鬆、最低速更快' : '回到地球，重力恢復正常');
+    toast('🚀', ui.moon ? L('To the Moon 模式啟動', 'To the Moon mode on') : L('To the Moon 模式關閉', 'To the Moon mode off'), ui.moon ? L('列車改裝火箭推進器：爬坡更輕鬆、最低速更快', 'Rocket boosters fitted: easier climbs, higher minimum speed') : L('回到地球，重力恢復正常', 'Back on Earth. Gravity is normal again'));
     if (ui.moon) unlock('moon');
   }
 });
 
-const TRIVIA = [
+const TRIVIA = L([
   '台股漲跌幅限制是 10%，2015 年 6 月 1 日起從 7% 放寬。',
   '台股是「紅漲綠跌」，和美股的「綠漲紅跌」剛好相反。',
   '0050 是台灣第一檔 ETF，2003 年掛牌。',
@@ -1600,11 +1625,21 @@ const TRIVIA = [
   '美股個股沒有漲跌停，但大盤跌 7%、13%、20% 會觸發熔斷。',
   '台積電 ADR（TSM）1 單位等於 5 股台積電。',
   '美股代號最短只有一個字母，例如 Visa 是 V、福特是 F。',
-];
+], [
+  'Taiwan limits daily moves to 10%. It was 7% until June 1, 2015.',
+  'In Taiwan red means up and green means down, the opposite of the US.',
+  'The Yuanta Taiwan 50 ETF (0050) was the first ETF in Taiwan. It listed in 2003.',
+  'Taiwan stocks trade from 9:00 a.m. to 1:30 p.m. Taipei time, with no lunch break.',
+  'TSMC alone makes up more than 30% of the Taiwan market index. Locals call it the mountain that protects the nation.',
+  'On Yahoo, Taiwan listings end in .TW (TWSE) or .TWO (Taipei Exchange).',
+  'US stocks have no daily limit, but the whole market halts when the S&P 500 falls 7%, 13% or 20%.',
+  'One TSMC ADR (TSM) equals five TSMC shares in Taipei.',
+  'Some US tickers have just one letter: Visa is V, Ford is F.',
+]);
 let logoClicks = 0;
 $('logo').addEventListener('click', () => {
   logoClicks++;
-  if (logoClicks % 7 === 0) { unlock('curious'); toast('📚', '股市冷知識', TRIVIA[Math.floor(Math.random() * TRIVIA.length)]); }
+  if (logoClicks % 7 === 0) { unlock('curious'); toast('📚', L('股市冷知識', 'Did you know?'), TRIVIA[Math.floor(Math.random() * TRIVIA.length)]); }
 });
 
 // ---------- 街道、彩蛋 hotspot ----------
@@ -1617,8 +1652,10 @@ function onHonk(c) {
   sfx.blip?.(520, 480, 0.12, 'square', 0.05);
   if (!ride.sanbaoSaid) { ride.sanbaoSaid = true; say(pick(track.map === 'newyork' ? NY_LINES : SANBAO_LINES), 2600); }
 }
-const SANBAO_LINES = ['🛵 底下有三寶在亂切車道，大家小心！', '🛵 三寶逆向中，比股價還難預測', '🛵 叭叭！機車大軍出沒，三寶請自重', '🛵 那台三寶跟這檔股票一樣，方向燈從來不打'];
-const NY_LINES = ['🚕 紐約計程車在按喇叭，這裡人人都趕時間', '🛵 台灣三寶騎到曼哈頓了，請小心', '🚕 華爾街旁邊塞車中，股價倒是跑得很快'];
+const SANBAO_LINES = L(['🛵 底下有三寶在亂切車道，大家小心！', '🛵 三寶逆向中，比股價還難預測', '🛵 叭叭！機車大軍出沒，三寶請自重', '🛵 那台三寶跟這檔股票一樣，方向燈從來不打'],
+  ['🛵 A scooter is weaving through traffic down there. Watch out!', '🛵 Wrong-way scooter: harder to predict than the stock', '🛵 Beep beep! The scooter army is out', '🛵 That scooter is like this stock. It never signals']);
+const NY_LINES = L(['🚕 紐約計程車在按喇叭，這裡人人都趕時間', '🛵 台灣三寶騎到曼哈頓了，請小心', '🚕 華爾街旁邊塞車中，股價倒是跑得很快'],
+  ['🚕 A yellow cab honks. Everyone here is in a hurry', '🛵 A Taiwanese scooter made it to Manhattan. Watch out', '🚕 Gridlock on Wall Street. At least the stock is moving']);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const tip = document.createElement('div');
 tip.className = 'tip glass hidden';
@@ -1698,7 +1735,7 @@ if (new URLSearchParams(location.search).has('og')) {
   document.documentElement.classList.add('og');
   const d = document.createElement('div');
   d.className = 'og-title';
-  d.innerHTML = '<b>股市雲霄飛車</b><span>把台股、美股走勢變成像素雲霄飛車・紅漲綠跌・AI 走勢推演</span>';
+  d.innerHTML = L('<b>股市雲霄飛車</b><span>把台股、美股走勢變成像素雲霄飛車・紅漲綠跌・AI 走勢推演</span>', '<b>StockCoaster</b><span>Taiwan and US stock charts as pixel roller coasters</span>');
   document.body.appendChild(d);
 }
 

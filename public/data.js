@@ -1,29 +1,33 @@
 // 台股、美股資料：熱門清單、期間計算、抓取（FinMind；本機開發另有 Yahoo 代理與離線模擬）
 // 台股代號一律數字開頭、美股一律英文字母開頭，用這點分辨市場
+import { EN, L } from './i18n.js';
+import { EN_NAMES } from './names.js';
+
 export const isUS = (code) => /^[A-Z]/.test(code);
-export const PRESETS = [
-  { code: '2330', name: '台積電', tag: '護國神山' },
+const named = (list) => (EN ? list.map((p) => ({ ...p, name: EN_NAMES[p.code] || p.name })) : list);
+export const PRESETS = named([
+  { code: '2330', name: '台積電', tag: L('護國神山', 'chips') },
   { code: '0050', name: '元大台灣50', tag: 'ETF' },
   { code: '2317', name: '鴻海', tag: '' },
   { code: '2454', name: '聯發科', tag: '' },
-  { code: '2603', name: '長榮', tag: '航海王' },
+  { code: '2603', name: '長榮', tag: L('航海王', 'shipping') },
   { code: '2382', name: '廣達', tag: 'AI' },
   { code: '0056', name: '元大高股息', tag: 'ETF' },
   { code: '00878', name: '國泰永續高股息', tag: 'ETF' },
-];
+]);
 
 export const US_PRESETS = [
-  { code: 'NVDA', name: '輝達', tag: 'AI 晶片' },
-  { code: 'TSLA', name: '特斯拉', tag: '' },
-  { code: 'AAPL', name: '蘋果', tag: '' },
-  { code: 'TSM', name: '台積電 ADR', tag: '' },
-  { code: 'MSFT', name: '微軟', tag: '' },
-  { code: 'GOOGL', name: 'Google', tag: '' },
-  { code: 'SPY', name: '標普 500', tag: 'ETF' },
-  { code: 'QQQ', name: '那斯達克 100', tag: 'ETF' },
+  { code: 'NVDA', name: L('輝達', 'NVIDIA'), tag: L('AI 晶片', 'AI chips') },
+  { code: 'TSLA', name: L('特斯拉', 'Tesla'), tag: '' },
+  { code: 'AAPL', name: L('蘋果', 'Apple'), tag: '' },
+  { code: 'TSM', name: L('台積電 ADR', 'TSMC ADR'), tag: '' },
+  { code: 'MSFT', name: L('微軟', 'Microsoft'), tag: '' },
+  { code: 'GOOGL', name: L('Google', 'Alphabet'), tag: '' },
+  { code: 'SPY', name: L('標普 500', 'S&P 500'), tag: 'ETF' },
+  { code: 'QQQ', name: L('那斯達克 100', 'Nasdaq 100'), tag: 'ETF' },
 ];
 
-export const KNOWN = {
+const KNOWN_ZH = {
   '2330': '台積電', '0050': '元大台灣50', '2317': '鴻海', '2454': '聯發科', '2603': '長榮', '2382': '廣達',
   '0056': '元大高股息', '00878': '國泰永續高股息', '00919': '群益台灣精選高息', '006208': '富邦台50',
   '2308': '台達電', '2412': '中華電', '2881': '富邦金', '2882': '國泰金', '2891': '中信金', '2886': '兆豐金',
@@ -32,15 +36,16 @@ export const KNOWN = {
   '3661': '世芯-KY', '6488': '環球晶', '5274': '信驊', '8299': '群聯', '3529': '力旺', '6669': '緯穎',
   '1216': '統一', '2207': '和泰車', '2912': '統一超', '00940': '元大台灣價值高息', '00929': '復華台灣科技優息',
 };
+export const KNOWN = EN ? { ...EN_NAMES, ...Object.fromEntries(US_PRESETS.map((p) => [p.code, p.name])) } : KNOWN_ZH;
 
 export const RANGES = {
-  '3mo': { label: '3 個月', months: 3 },
-  '6mo': { label: '半年', months: 6 },
-  'ytd': { label: '今年', months: 0 },
-  '1y': { label: '1 年', months: 12 },
-  '2y': { label: '2 年', months: 24 },
-  '5y': { label: '5 年', months: 60 },
-  '10y': { label: '10 年', months: 120 },
+  '3mo': { label: L('3 個月', '3 months'), months: 3 },
+  '6mo': { label: L('半年', '6 months'), months: 6 },
+  'ytd': { label: L('今年', 'This year'), months: 0 },
+  '1y': { label: L('1 年', '1 year'), months: 12 },
+  '2y': { label: L('2 年', '2 years'), months: 24 },
+  '5y': { label: L('5 年', '5 years'), months: 60 },
+  '10y': { label: L('10 年', '10 years'), months: 120 },
 };
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -72,8 +77,8 @@ const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) 
 const ROOT = new URL('./', import.meta.url);
 const getJSON = (path) => fetch(new URL(path, ROOT)).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${path} ${r.status}`))));
 const once = (fn) => { let p; return () => (p ||= fn()); };
-export const loadRides = once(() => getJSON('rides.json').catch(() => []));
-export const loadNames = once(() => getJSON('stocks.json').catch(() => ({})));
+export const loadRides = once(() => getJSON(L('rides.json', 'en/rides.json')).catch(() => []));
+export const loadNames = once(() => getJSON(L('stocks.json', 'en/stocks.json')).catch(() => ({})));
 
 // 最近一次「資料應該已經更新」的時間（台北）：台股平日 18:30，美股週二到週六早上 7 點。跟 prices.py 的 last_update 同一條規則
 export function lastUpdate(now = Date.now(), us = false) {
@@ -122,12 +127,12 @@ const disk = {
 };
 
 class DataError extends Error {}
-const BUSY = '股價資料源現在太多人在問，最多等一小時就會恢復。坐過的路線不受影響，可以先重溫';
+const BUSY = L('股價資料源現在太多人在問，最多等一小時就會恢復。坐過的路線不受影響，可以先重溫', 'The price source is busy right now and should recover within an hour. Rides you have already taken still work');
 async function ask(dataset, code, start, end) {
   const r = await fetch(`https://api.finmindtrade.com/api/v4/data?dataset=${dataset}&data_id=${encodeURIComponent(code)}&start_date=${start}&end_date=${end}`);
   const body = await r.json().catch(() => ({}));
   if (r.status === 402 || /limit/i.test(body.msg || '')) throw new DataError(BUSY);
-  if (!r.ok || body.status !== 200) throw new DataError(`抓不到 ${code}：${body.msg || r.status}`);
+  if (!r.ok || body.status !== 200) throw new DataError(L(`抓不到 ${code}：${body.msg || r.status}`, `Could not load ${code}: ${body.msg || r.status}`));
   return body.data;
 }
 const prices = async (code, start, end) => (isUS(code)
@@ -163,7 +168,7 @@ async function series(code, start, end, adj) {
         from = old.from; old = null; // 美股遇到分割或配息，過去的價格會整段重算：接不起來就整段重抓
         rows = await prices(code, from, end);
       }
-      if (!rows.length && !old) throw new DataError(`找不到 ${code} 在這段期間的交易資料（可能代號不存在）`);
+      if (!rows.length && !old) throw new DataError(L(`找不到 ${code} 在這段期間的交易資料（可能代號不存在）`, `No trades found for ${code} in this period. Check the ticker`));
       const fresh = old ? rows.filter((r) => r.date > old.last) : rows;
       const more = fresh.length ? pack(fresh) : null;
       const joined = !old ? more : !more ? {} : {
@@ -186,23 +191,23 @@ async function series(code, start, end, adj) {
   }
 }
 
-// adj：還原權息（把股利加回去），雙股 PK 用
+// adj：還原權息（把股利加回去），雙股 PK 和定期定額試算用
 const cache = new Map();
 export function loadStock(code, q) {
   code = code.toUpperCase().replace(/\.TWO?$/, '').replace('.', '-');
   const { start, end } = resolveDates(q);
-  const key = [code, start, end, !!q.adj].join('|');
+  const key = [code, start, end, !!q.adj, !!q.daily].join('|');
   if (!cache.has(key)) {
-    const p = fetchStock(code, start, end, !!q.adj);
+    const p = fetchStock(code, start, end, !!q.adj, !!q.daily);
     cache.set(key, p);
     p.then((d) => { if (d.stale || d.simulated) cache.delete(key); }, () => cache.delete(key)); // 只記住完整的結果
   }
   return cache.get(key);
 }
 
-async function fetchStock(code, start, end, adj) {
-  if (spanDays(start, end) < 14) throw new Error('期間太短，至少選兩週');
-  const weekly = spanDays(start, end) > 3 * 366;
+async function fetchStock(code, start, end, adj, daily) {
+  if (spanDays(start, end) < 14) throw new Error(L('期間太短，至少選兩週', 'Too short. Pick at least two weeks'));
+  const weekly = !daily && spanDays(start, end) > 3 * 366; // 期間太長就改用週資料，軌道比較平順；試算要用每天的
   const done = (o) => ({ code, start, end, zhName: o.name, displayName: o.name === code ? code : `${o.name} ${code}`, us: isUS(code), simulated: false, interval: weekly ? '1wk' : '1d', ...o });
 
   if (isLocal && !adj) {
@@ -219,11 +224,11 @@ async function fetchStock(code, start, end, adj) {
     if (e instanceof DataError) throw e;
     if (isLocal) return simulate(code, start, end, weekly);
     // 超過查詢上限時對方不帶 CORS 標頭，瀏覽器只看得到「連線失敗」，所以有網路就當作忙線
-    throw new Error(globalThis.navigator?.onLine === false ? '你好像斷線了，接回網路再試一次' : BUSY);
+    throw new Error(globalThis.navigator?.onLine === false ? L('你好像斷線了，接回網路再試一次', 'You seem to be offline. Reconnect and try again') : BUSY);
   }
   const from = stamp(start) - 43200, to = stamp(end) + 43200;
   let pts = unpack(raw, adj).filter((p) => p.t >= from && p.t <= to);
-  if (pts.length < 10) throw new Error(`${code} 在這段期間的交易資料太少（可能代號不存在）`);
+  if (pts.length < 10) throw new Error(L(`${code} 在這段期間的交易資料太少（可能代號不存在）`, `Too few trading days for ${code} in this period. Check the ticker`));
   if (!isUS(code)) { // 美股資料本身已還原分割；而且沒有漲跌停，單日腰斬、翻倍都可能是真的
     if (adj) pts = applyEvents(pts, raw.ev);
     pts = adjustSplits(pts);
@@ -235,13 +240,13 @@ async function fetchStock(code, start, end, adj) {
 // 雙股 PK：對齊到兩檔都有資料的那天，對手的收盤價對應到主角的每一個交易日
 export async function loadPair(code, vs, q) {
   const [a, b] = await Promise.all([loadStock(code, { ...q, adj: true }), loadStock(vs, { ...q, adj: true })]);
-  if (a.simulated || b.simulated) throw new Error('PK 需要連線抓資料，檢查一下網路再試一次');
+  if (a.simulated || b.simulated) throw new Error(L('PK 需要連線抓資料，檢查一下網路再試一次', 'Head-to-head needs live data. Check your connection and try again'));
   return pairUp(a, b);
 }
 export function pairUp(a, b) {
   const from = Math.max(a.points[0].t, b.points[0].t) - 43200;
   const pts = a.points.filter((p) => p.t >= from);
-  if (pts.length < 10) throw new Error(`${a.displayName} 和 ${b.displayName} 重疊的交易日太少，換個期間試試`);
+  if (pts.length < 10) throw new Error(L(`${a.displayName} 和 ${b.displayName} 重疊的交易日太少，換個期間試試`, `${a.displayName} and ${b.displayName} barely overlap in this period. Try another range`));
   let j = 0;
   const closes = pts.map((p) => {
     while (j + 1 < b.points.length && b.points[j + 1].t <= p.t + 43200) j++;
@@ -308,5 +313,5 @@ function simulate(code, start, end, weekly) {
     pts.push({ t: Math.round(t0 + ((t1 - t0) * i) / days), o: p, h: p * 1.01, l: p * 0.99, c: p, v: 1e6 * (1 + rnd() * 4) });
   }
   const name = KNOWN[code] || code;
-  return { code, symbol: code, name, zhName: name, displayName: `${name}（模擬）`, us: isUS(code), interval: weekly ? '1wk' : '1d', points: pts, simulated: true, start, end };
+  return { code, symbol: code, name, zhName: name, displayName: L(`${name}（模擬）`, `${name} (simulated)`), us: isUS(code), interval: weekly ? '1wk' : '1d', points: pts, simulated: true, start, end };
 }

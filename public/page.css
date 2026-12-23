@@ -1,14 +1,19 @@
 /* 長青內容頁（名場面清單、主題、產業、小教室）：跟主程式同一套玻璃風 token */
 :root, :root[data-theme="dark"] {
+  color-scheme: dark;
   --bg: #0d0f22; --bg2: #2a2050; --text: #f5f5f7; --muted: rgba(235, 235, 245, .62);
   --glass: rgba(40, 42, 70, .5); --glass-border: rgba(255, 255, 255, .16); --tint: rgba(255, 255, 255, .07);
-  --accent: #ff9f0a; --accent-text: #241400; --link: #ffb340;
+  --accent: #ff9f0a; --accent-text: #241400; --link: #ffb340; --up: #ff5a68; --down: #34d980; --s1: #338ced; --s2: #e76624; --field: rgba(10, 12, 32, .45);
 }
 :root[data-theme="light"] {
+  color-scheme: light;
   --bg: #dff1ff; --bg2: #fff4e0; --text: #1d1d1f; --muted: rgba(60, 60, 67, .66);
   --glass: rgba(255, 255, 255, .62); --glass-border: rgba(255, 255, 255, .85); --tint: rgba(255, 255, 255, .6);
-  --accent: #ff9500; --accent-text: #fff; --link: #c25e00;
+  --accent: #ff9500; --accent-text: #fff; --link: #c25e00; --up: #e5283b; --down: #0f9d58; --s1: #257de0; --s2: #f47230; --field: rgba(255, 255, 255, .8);
 }
+/* 英文版照國際習慣：綠漲紅跌 */
+:root[lang="en"] { --up: #34d980; --down: #ff5a68; }
+:root[lang="en"][data-theme="light"] { --up: #0f9d58; --down: #e5283b; }
 * { box-sizing: border-box; }
 body { margin: 0; color: var(--text); background: linear-gradient(160deg, var(--bg), var(--bg2)) fixed; background-color: var(--bg);
   font: 16px/1.7 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
@@ -19,8 +24,10 @@ a:hover { text-decoration: underline; }
   border-bottom: 1px solid var(--glass-border); }
 .brand { display: flex; align-items: center; gap: 8px; color: var(--text); font-weight: 700; }
 .top { flex-wrap: wrap; }
-.top nav { display: flex; gap: 14px; font-size: 14px; }
-main { max-width: 920px; margin: 0 auto; padding: 18px 16px 40px; }
+.top nav { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; }
+.top nav a { white-space: nowrap; }
+.top nav .lang { padding: 0 8px; border: 1px solid var(--glass-border); border-radius: 999px; }
+main { max-width: 920px; margin: 0 auto; padding: 18px 16px 40px; overflow-wrap: break-word; }
 .crumbs { font-size: 13px; color: var(--muted); }
 h1 { font-size: clamp(24px, 5vw, 34px); line-height: 1.3; margin: 10px 0 6px; }
 h2 { font-size: 20px; margin: 30px 0 10px; }
@@ -46,3 +53,54 @@ h2 { font-size: 20px; margin: 30px 0 10px; }
 .term h2 { margin: 10px 0 0; font-size: 18px; }
 footer { max-width: 920px; margin: 0 auto; padding: 18px 16px 40px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--glass-border); }
 @media (max-width: 480px) { .top nav { gap: 10px; font-size: 13px; } .brand { font-size: 15px; } }
+.up { color: var(--up); } .down { color: var(--down); }
+
+/* 表格 */
+.perf { overflow-x: auto; margin: 10px 0; padding: 4px 12px; border-radius: 16px; background: var(--glass); border: 1px solid var(--glass-border); font-size: 15px; }
+.perf table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.perf th, .perf td { padding: 7px 8px; border-bottom: 1px solid var(--glass-border); text-align: right; white-space: nowrap; font-weight: 400; }
+.perf thead th { font-weight: 600; color: var(--muted); font-size: 13px; }
+.perf tbody th, .perf thead th:first-child { text-align: left; }
+.perf tbody tr:last-child > * { border-bottom: 0; }
+.perf small { color: var(--muted); }
+.perf .bar { display: inline-block; min-width: 110px; padding: 2px 6px; border-radius: 4px; background: linear-gradient(var(--tint), var(--tint)) left / 100% no-repeat, linear-gradient(to right, color-mix(in srgb, var(--down) 38%, transparent) var(--w), transparent 0); }
+.perf .bar span { color: var(--text); }
+
+/* 工具：表單、數字卡、折線圖 */
+.tool { padding: 16px; margin: 0 0 18px; border-radius: 20px; background: var(--glass); border: 1px solid var(--glass-border); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.tool button, .tool input { font: inherit; color: inherit; }
+.tool button:not(.btn) { cursor: pointer; padding: 7px 14px; border-radius: 999px; background: var(--tint); border: 1px solid var(--glass-border); font-size: 14px; }
+.tool button.on { background: var(--accent); color: var(--accent-text); border-color: transparent; font-weight: 600; }
+.tool .btn { border: 0; cursor: pointer; margin-top: 4px; }
+.tool .btn.alt { background: var(--tint); color: var(--text); border: 1px solid var(--glass-border); font-weight: 600; }
+.tool :focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.seg { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; margin-bottom: 14px; }
+.fields label { display: block; font-size: 14px; color: var(--muted); min-width: 0; }
+.fields input { display: block; width: 100%; min-width: 0; margin-top: 4px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--glass-border); background: var(--field); color: var(--text); font-size: 16px; }
+.fields .pair { display: flex; gap: 8px; align-items: center; }
+.fields .pair input { flex: 1; }
+.fields .pair button { margin-top: 4px; white-space: nowrap; color: var(--text); }
+.msg { min-height: 1.7em; margin: 10px 0; font-size: 14px; color: var(--muted); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px; }
+.stats.two b { font-size: 21px; }
+.stats.two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.stat { padding: 10px 14px; border-radius: 14px; background: var(--tint); min-width: 0; }
+.stat span { display: block; font-size: 13px; color: var(--muted); }
+.stat b { display: block; font-size: 18px; line-height: 1.4; overflow-wrap: anywhere; }
+.stat small { display: block; min-height: 1.4em; font-size: 13px; }
+.wait { opacity: .5; transition: opacity .2s; }
+.tool .perf { background: none; }
+.tool details { margin: 6px 0 12px; }
+.tool summary { cursor: pointer; font-size: 14px; color: var(--link); }
+.chart { position: relative; margin: 16px 0 8px; }
+.chart svg { display: block; width: 100%; height: auto; touch-action: pan-y; border-radius: 12px; }
+.chart path { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart path.s1 { stroke: var(--s1); } .chart path.s2 { stroke: var(--s2); } .chart path.s0 { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.chart .grid-line { stroke: var(--glass-border); stroke-width: 1; } .chart .hair { stroke: var(--muted); stroke-width: 1; }
+.chart .axis { fill: var(--muted); font-size: 11px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 8px; font-size: 13px; color: var(--muted); }
+.legend i, .tip i { display: inline-block; width: 16px; height: 0; margin-right: 6px; border-top: 2px solid; vertical-align: middle; }
+i.s1 { border-color: var(--s1) !important; } i.s2 { border-color: var(--s2) !important; } i.s0 { border-color: var(--muted) !important; border-top-style: dashed !important; }
+.tip { position: absolute; top: 36px; padding: 8px 12px; border-radius: 12px; background: var(--bg); border: 1px solid var(--glass-border); box-shadow: 0 6px 20px rgba(0, 0, 0, .25); font-size: 13px; color: var(--muted); pointer-events: none; white-space: nowrap; }
+.tip b { color: var(--text); } .tip .when { margin-bottom: 2px; }

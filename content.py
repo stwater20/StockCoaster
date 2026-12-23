@@ -6,6 +6,7 @@
 import datetime
 import json
 
+import seo
 import us
 from seo import KNOWN, MARKET, SECTOOLS, _e, app_root, meta_head, render_app
 
@@ -137,6 +138,18 @@ PAIRS = [
     {"codes": ["2412", "0050"], "emoji": "🐂", "tag": "牛皮股 vs 大盤",
      "text": ["中華電是台股最有名的牛皮股，平常幾乎不太動，每年穩定配息。0050 則代表整個大盤。",
               "多頭時 0050 會把它甩得很遠，但看看大跌的那幾段，誰的車比較穩？"]},
+    {"codes": ["0050", "00878"], "emoji": "🌱", "tag": "追市值 vs 領股利",
+     "text": ["0050 跟著台灣最大的 50 家公司走，00878 從 ESG 表現好的公司裡挑高股息，每季配息。一個重價差，一個重現金流，是存股族最常猶豫的一組。",
+              "00878 每次配息股價都會往下扣，只看股價會低估它。這裡先把股利加回去再比，兩邊才站在同一條起跑線。"]},
+    {"codes": ["0056", "00919"], "emoji": "🧓", "tag": "高股息老將 vs 後起之秀",
+     "text": ["0056 從 2007 年就在市場上，用預估殖利率選股；00919 在 2022 年掛牌，看的是公司已經宣布的股利。選股邏輯差很多，持股也不太一樣。",
+              "00919 的歷史還短，選 5 年或 10 年時，會從 00919 掛牌那天開始比。"]},
+    {"codes": ["00919", "00929"], "emoji": "📅", "tag": "季配 vs 月配",
+     "text": ["00919 每季配息，00929 每個月配息，而且集中在科技股。月月領錢很有感，但配息次數多，不代表賺得比較多。",
+              "兩台車的差距主要來自持股：科技股強的時候 00929 占便宜，科技股休息時就換人領先。"]},
+    {"codes": ["2317", "2382"], "emoji": "🖥️", "tag": "鴻海 vs 廣達",
+     "text": ["兩家都是 AI 伺服器的大廠。鴻海另外還有手機組裝和各種消費電子，廣達則是從筆電代工起家。",
+              "搭的是同一波 AI 行情，但業務組合不同，坡度也不同。把期間拉到 2023 年以前，差別會更明顯。"]},
 ]
 PAIRS += us.PAIRS
 for _p in PAIRS:
@@ -328,22 +341,25 @@ def _pct(x):
     return "—" if x is None else f'<span class="{"up" if x >= 0 else "down"}">{x * 100:+.1f}%</span>'
 
 
-def perf_table(codes, stocks):
-    """近 1／3／5／10 年含息報酬與最大回檔，每天跟著快照更新。"""
+def perf_table(codes, stocks, name=None):
+    """近 1／3／5／10 年含息報酬與最大回檔，每天跟著快照更新。英文版會傳自己的 name(代號) 進來。"""
     import prices
+    zh, name = not name, name or (lambda c: _name(c, stocks))
     if any(c not in SNAPS for c in codes):
         return ""
     series = {c: prices.adjusted(SNAPS[c]) for c in codes}
-    head = "".join(f'<th colspan="2">{_e(_name(c, stocks))}</th>' for c in codes)
+    head = "".join(f'<th colspan="2">{_e(name(c))}</th>' for c in codes)
     rows = ""
     for y in (1, 3, 5, 10):
         st = [prices.stats(series[c], y) for c in codes]
         if any(st):
-            rows += f"<tr><th>近 {y} 年</th>" + "".join(f'<td>{_pct(x and x["ret"])}</td><td>{_pct(x and x["mdd"])}</td>' for x in st) + "</tr>"
-    last = min(SNAPS[c]["last"] for c in codes)
-    return (f'<div class="perf"><table><thead><tr><th></th>{head}</tr><tr><th></th>{"<th>報酬</th><th>最大回檔</th>" * len(codes)}</tr></thead>'
-            f"<tbody>{rows}</tbody></table></div>"
-            f"<p><small>含股利（還原權息）計算，未扣手續費和稅，{'台股用台幣、美股用美元，沒有換匯，' if len({us.is_us(c) for c in codes}) == 2 else ''}資料到 {last}。— 代表上市還不到那麼久。過去表現不代表未來。</small></p>") if rows else ""
+            rows += f"<tr><th>{f'近 {y} 年' if zh else f'{y} year' + 's' * (y > 1)}</th>" + "".join(f'<td>{_pct(x and x["ret"])}</td><td>{_pct(x and x["mdd"])}</td>' for x in st) + "</tr>"
+    last, mixed = min(SNAPS[c]["last"] for c in codes), len({us.is_us(c) for c in codes}) == 2
+    cols = ("<th>報酬</th><th>最大回檔</th>" if zh else "<th>Return</th><th>Max drawdown</th>") * len(codes)
+    note = (f"含股利（還原權息）計算，未扣手續費和稅，{'台股用台幣、美股用美元，沒有換匯，' if mixed else ''}資料到 {last}。— 代表上市還不到那麼久。過去表現不代表未來。" if zh else
+            f"Dividends included, before fees and taxes{', each in its own currency' if mixed else ''}. Data to {last}. A dash means the stock has not been listed that long. Past performance does not predict the future.")
+    return (f'<div class="perf"><table><thead><tr><th></th>{head}</tr><tr><th></th>{cols}</tr></thead>'
+            f"<tbody>{rows}</tbody></table></div><p><small>{note}</small></p>") if rows else ""
 
 
 def nav_html(prefix):
@@ -354,20 +370,27 @@ def nav_html(prefix):
     return (f'<h3>雙股 PK：誰跑得比較遠？</h3><ul class="stock-links">{pairs}</ul>'
             f'<h3>經典名場面：一鍵重溫</h3><ul class="stock-links">{rides}</ul>'
             f'<h3>主題路線</h3><ul class="stock-links">{themes}</ul>'
+            '<h3>實用小工具</h3><ul class="stock-links">' + "".join(f'<li><a href="{prefix}{u}">{t}</a></li>' for u, t in TOOLS) + "</ul>"
             f'<p><a href="{prefix}us/">🇺🇸 美股路線</a>・<a href="{prefix}industry/">📂 依產業找台股</a>・<a href="{prefix}learn/">📖 股市名詞小教室</a>・'
             f'<a href="{prefix}daily/">🕵️ 每日神秘股</a>・<a href="{prefix}ride/">🎢 所有經典名場面</a>・<a href="{prefix}vs/">⚔️ 所有雙股 PK</a></p>'
             f'<p class="legal"><a href="{prefix}about/">關於本站</a>・<a href="{prefix}disclaimer/">免責聲明</a>・<a href="{prefix}privacy/">隱私權說明</a></p>')
 
 
+NAV = [("daily/", "每日一題"), ("us/", "美股"), ("ride/", "名場面"), ("vs/", "PK"), ("dca/", "定期定額"), ("learn/", "小教室"), ("about/", "關於")]
+FOOTER = """<p>股價資料來源：FinMind（台股原始資料：臺灣證券交易所、證券櫃檯買賣中心）。AI 走勢推演為統計推估，純屬娛樂，不構成投資建議。</p>
+    <p><a href="{p}about/">關於本站</a>・<a href="{p}disclaimer/">免責聲明</a>・<a href="{p}privacy/">隱私權說明</a>・<a href="{alt}" hreflang="en" lang="en">English</a></p>
+    <p><a href="{sectools}" target="_blank" rel="noopener">🧰 SecTools.tw</a>：火車駕駛、飛行模擬、資安扭蛋機……更多免費小遊戲，免註冊隨點即玩</p>"""
+
+# {a}：檔案（css、圖示）的根目錄；{p}：同語言頁面的根目錄（英文版是 /en/）
 PAGE = """<!doctype html>
-<html lang="zh-Hant">
+<html lang="{lang}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   {head}
-  <link rel="icon" href="{p}favicon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="{p}icon-180.png" />
-  <link rel="stylesheet" href="{p}page.css" />
+  <link rel="icon" href="{a}favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="{a}icon-180.png" />
+  <link rel="stylesheet" href="{a}page.css" />
   <script>
     (function () {{
       var t = null;
@@ -378,8 +401,8 @@ PAGE = """<!doctype html>
   </script>
 </head>
 <body>
-  <header class="top"><a class="brand" href="{p}"><img src="{p}favicon.svg" alt="" width="28" height="28"> 股市雲霄飛車</a>
-    <nav><a href="{p}daily/">每日一題</a><a href="{p}us/">美股</a><a href="{p}ride/">名場面</a><a href="{p}vs/">PK</a><a href="{p}theme/">主題</a><a href="{p}learn/">小教室</a><a href="{p}about/">關於</a></nav></header>
+  <header class="top"><a class="brand" href="{p}"><img src="{a}favicon.svg" alt="" width="28" height="28"> {brand}</a>
+    <nav>{nav}<a class="lang" href="{alt}" {alt_attr}>{alt_name}</a></nav></header>
   <main>
     <nav class="crumbs">{crumbs}</nav>
     <h1>{h1}</h1>
@@ -387,9 +410,7 @@ PAGE = """<!doctype html>
     {body}
   </main>
   <footer>
-    <p>股價資料來源：FinMind（台股原始資料：臺灣證券交易所、證券櫃檯買賣中心）。AI 走勢推演為統計推估，純屬娛樂，不構成投資建議。</p>
-    <p><a href="{p}about/">關於本站</a>・<a href="{p}disclaimer/">免責聲明</a>・<a href="{p}privacy/">隱私權說明</a></p>
-    <p><a href="{sectools}" target="_blank" rel="noopener">🧰 SecTools.tw</a>：火車駕駛、飛行模擬、資安扭蛋機……更多免費小遊戲，免註冊隨點即玩</p>
+    {footer}
   </footer>
 </body>
 </html>
@@ -397,10 +418,20 @@ PAGE = """<!doctype html>
 
 
 def _page(site, path, prefix, title, desc, kw, h1, lede, body, crumbs, ld):
-    url = site + path
+    """path 是同語言底下的路徑；英文版的 path 以 en/ 開頭，crumbs 也是。"""
+    url, abroad = site + path, path.startswith("en/")
     head = meta_head(site, title, desc, url, kw, ld + [_breadcrumb(site, [(n, site + u) for n, u in crumbs])])
-    cr = " › ".join(f'<a href="{prefix}{u}">{_e(n)}</a>' for n, u in crumbs[:-1]) + f" › <span>{_e(crumbs[-1][0])}</span>"
-    return PAGE.format(head=head, p=prefix, crumbs=cr, h1=_e(h1), lede=lede, body=body, sectools=SECTOOLS)
+    a = "../" + prefix if abroad else prefix  # 英文版多一層 /en/
+    cr = " › ".join(f'<a href="{a}{u}">{_e(n)}</a>' for n, u in crumbs[:-1]) + f" › <span>{_e(crumbs[-1][0])}</span>"
+    alt = a + seo.other(path)
+    if abroad:
+        import en
+        look = {"lang": "en", "brand": "StockCoaster", "nav": en.NAV, "footer": en.FOOTER, "alt_attr": 'hreflang="zh-Hant" lang="zh-Hant"', "alt_name": "中文"}
+    else:
+        look = {"lang": "zh-Hant", "brand": "股市雲霄飛車", "nav": NAV, "footer": FOOTER, "alt_attr": 'hreflang="en" lang="en"', "alt_name": "English"}
+    look["nav"] = "".join(f'<a href="{prefix}{u}">{n}</a>' for u, n in look["nav"])
+    look["footer"] = look["footer"].format(p=prefix, alt=alt, sectools=SECTOOLS)
+    return PAGE.format(head=head, p=prefix, a=a, alt=alt, crumbs=cr, h1=_e(h1), lede=lede, body=body, **look)
 
 
 # ---------- 經典名場面 ----------
@@ -422,7 +453,7 @@ def render_ride(template, site, slug, stocks):
              + f'<h3>其他經典名場面</h3><ul class="stock-links">{others}</ul>'
              + f'<p><a href="{prefix}learn/">📖 看不懂術語？股市名詞小教室</a></p>')
     return render_app(template, head=head, h1=_e(r["title"]), sub=_e(r["lede"]), about=about, prefix=prefix,
-                      attrs=f'data-code="{r["code"]}" data-start="{r["start"]}" data-end="{r["end"]}" data-ride="{slug}"')
+                      attrs=f'data-code="{r["code"]}" data-start="{r["start"]}" data-end="{r["end"]}" data-ride="{slug}"', path=f"ride/{slug}/")
 
 
 def render_ride_index(site, stocks):
@@ -462,7 +493,7 @@ def render_vs(template, site, slug, stocks):
              + f'<h3>其他 PK 組合</h3><ul class="stock-links">{others}</ul>')
     return render_app(template, head=head, h1=f"⚔️ {_e(na)} vs {_e(nb)}：誰漲得多？",
                       sub=f"{_e(x['tag'])}。兩檔同一天出發，含股利一起算，按「發車」看誰跑得遠。", about=about, prefix=prefix,
-                      attrs=f'data-code="{a}" data-vs="{b}" data-pair="{slug}"')
+                      attrs=f'data-code="{a}" data-vs="{b}" data-pair="{slug}"', path=f"vs/{slug}/")
 
 
 def render_vs_index(site, stocks):
@@ -499,7 +530,7 @@ def render_daily(template, site):
                "<li>看有沒有整批衝高再腰斬的形狀，那常常跟某一年的產業行情有關。</li>"
                "<li>不確定就先猜一次，第一個提示會告訴你產業。</li></ul>" + nav_html(prefix))
     return render_app(template, head=head, h1="每日神秘股：這是哪一檔？", sub="真實的台股走勢，名字遮起來。坐完猜猜看，每天一題，三次機會。",
-                      about=about, prefix=prefix, attrs='data-code="2330" data-daily="1"')
+                      about=about, prefix=prefix, attrs='data-code="2330" data-daily="1"', path="daily/")
 
 
 def render_us(site, stocks):
@@ -643,15 +674,15 @@ def render_about(site, stocks):
             "<li><b>除權息缺口</b>：單日變動超過漲跌幅限制，多半是除權息或減資，會特別標示，不算跌停。</li></ul>"])
         + _sec("資料從哪裡來", [
             "走勢用的股價來自 FinMind（台股原始資料：臺灣證券交易所、證券櫃檯買賣中心）。你選到哪一檔，瀏覽器才去查那一檔的收盤價，可能有延遲或錯誤。頁面上的歷年報酬表每個交易日傍晚重算一次。",
-            f"<p>台股的股票名稱、上市上櫃別與產業，來自金融監督管理委員會證券期貨局（臺灣證券交易所、證券櫃檯買賣中心）{datetime.date.today().year} 年釋出的「個股日成交資訊」「上市公司基本資料」「上櫃股票行情」「上櫃股票基本資料」。此開放資料依政府資料開放授權條款（Open Government Data License）進行公眾釋出，使用者於遵守本條款各項規定之前提下，得利用之。授權條款：<a href=\"https://data.gov.tw/license\" target=\"_blank\" rel=\"noopener\">data.gov.tw/license</a>。</p>",
+            f"<p>台股的股票名稱、上市上櫃別、產業與休市日，來自金融監督管理委員會證券期貨局（臺灣證券交易所、證券櫃檯買賣中心）{datetime.date.today().year} 年釋出的「個股日成交資訊」「上市公司基本資料」「上櫃股票行情」「上櫃股票基本資料」「基金基本資料彙總表」「有價證券集中交易市場開（休）市日期」。此開放資料依政府資料開放授權條款（Open Government Data License）進行公眾釋出，使用者於遵守本條款各項規定之前提下，得利用之。授權條款：<a href=\"https://data.gov.tw/license\" target=\"_blank\" rel=\"noopener\">data.gov.tw/license</a>。</p>",
             "股票分割（例如 0050 在 2025 年的分割）會自動還原，避免軌道出現假的斷崖。期間超過三年時改用週資料，軌道比較平順。"])
         + _sec("AI 走勢推演怎麼算", [
             "用近期報酬估計波動度（EWMA），跑 600 條蒙地卡羅模擬，取未來 30 個交易日的中位數與 80% 區間，"
             "再參考均線、RSI 與近月動能給出「偏多／偏空／中性」的描述。",
             "它是統計推估，本質上是把過去的波動延伸出去，無法預知新聞、財報或任何突發事件，純屬娛樂。"])
         + _sec("誰做的", [
-            f'股市雲霄飛車是 <a href="{SECTOOLS}" target="_blank" rel="noopener">SecTools.tw</a> 的作品之一。'
-            "SecTools 做各種免費、免安裝、免註冊的小工具和小遊戲，例如火車駕駛模擬、飛行模擬、資安扭蛋機。有任何建議或發現資料錯誤，歡迎透過 SecTools.tw 回報。"])
+            f'<p>股市雲霄飛車是 <a href="{SECTOOLS}" target="_blank" rel="noopener">SecTools.tw</a> 的作品之一。'
+            "SecTools 做各種免費、免安裝、免註冊的小工具和小遊戲，例如火車駕駛模擬、飛行模擬、資安扭蛋機。有任何建議或發現資料錯誤，歡迎透過 SecTools.tw 回報。</p>"])
         + f'<p>相關說明：<a href="{p}disclaimer/">免責聲明</a>・<a href="{p}privacy/">隱私權說明</a></p>' + _more(p))
     ld = [{"@context": "https://schema.org", "@type": "AboutPage", "name": "關於股市雲霄飛車", "url": f"{site}about/", "inLanguage": "zh-TW",
            "publisher": {"@type": "Organization", "name": "SecTools.tw", "url": "https://sectools.tw/"}}]
@@ -722,14 +753,18 @@ def render_privacy(site, stocks):
 
 
 def _more(p):
-    return (f'<h2>繼續逛</h2><ul class="links">'
+    return ('<h2>繼續逛</h2><ul class="links">'
             f'<li><a href="{p}">🎢 首頁：自己選一檔發車</a></li><li><a href="{p}daily/">🕵️ 每日神秘股</a></li><li><a href="{p}ride/">🎬 經典名場面</a></li><li><a href="{p}vs/">⚔️ 雙股 PK</a></li>'
             f'<li><a href="{p}us/">🇺🇸 美股路線</a></li><li><a href="{p}theme/">🗂️ 主題路線</a></li><li><a href="{p}industry/">📂 產業分類</a></li>'
-            f'<li><a href="{p}learn/">📖 股市名詞小教室</a></li></ul>')
+            f'<li><a href="{p}learn/">📖 股市名詞小教室</a></li>' + "".join(f'<li><a href="{p}{u}">{t}</a></li>' for u, t in TOOLS) + "</ul>")
+
+
+TOOLS = [("dca/", "💧 定期定額試算"), ("crashes/", "📉 歷次股災比一比"), ("hours/", "🕘 美股、台股開盤時間"), ("limit/", "🧮 漲停跌停計算機")]
 
 
 def extra_pages(template, site, stocks):
-    """回傳 {路徑: HTML}，路徑不含開頭斜線、以 / 結尾。"""
+    """回傳 {路徑: HTML}，路徑不含開頭斜線、以 / 結尾。中文版的頁面；英文版在 en.pages。"""
+    import tools
     out = {"about/": render_about(site, stocks), "disclaimer/": render_disclaimer(site, stocks), "privacy/": render_privacy(site, stocks),
            "ride/": render_ride_index(site, stocks), "theme/": render_theme_index(site, stocks),
            "industry/": render_industry_index(site, stocks), "learn/": render_learn(site, stocks)}
@@ -745,7 +780,7 @@ def extra_pages(template, site, stocks):
     for slug, _, raw in INDUSTRIES:
         if _industry_members(stocks, raw):
             out[f"industry/{slug}/"] = render_industry(site, slug, stocks)
-    return out
+    return out | tools.pages(site, stocks, "zh")
 
 
 def rides_json():

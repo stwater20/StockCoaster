@@ -697,11 +697,11 @@ def render_privacy(site, stocks):
             "股市雲霄飛車不需要註冊或登入，不會要求你提供姓名、Email、電話等個人資料。網站沒有放第三方廣告，只有流量統計，它會處理一些瀏覽資訊，說明如下。"])
         + _sec("流量統計與 Cookie", [
             "<p>這個網站<b>沒有放第三方廣告</b>，只有兩個統計工具，用來了解有多少人來玩、網站跑得順不順：</p>"
-            "<ul><li><b>Google Analytics</b>：統計瀏覽量、來源網站和大概的裝置類型，會用 Cookie 分辨是不是同一個瀏覽器，處理方式見"
+            "<ul><li><b>Google Analytics</b>：統計瀏覽量、來源網站和大概的裝置類型，會用 Cookie 分辨是不是同一個瀏覽器。資料由 Cloudflare 轉送給 Google，可能包含 IP 位址、瀏覽器與裝置資訊、瀏覽的頁面，處理方式見"
             "<a href=\"https://policies.google.com/technologies/partner-sites?hl=zh-TW\" target=\"_blank\" rel=\"noopener\">Google 如何使用合作網站的資訊</a>。</li>"
             "<li><b>Cloudflare 網站分析</b>：統計瀏覽量、來源網站和載入速度，見"
             "<a href=\"https://www.cloudflare.com/privacypolicy/\" target=\"_blank\" rel=\"noopener\">Cloudflare 隱私權政策</a>。</li></ul>"
-            "<p>不想被統計的話，在瀏覽器封鎖 Cookie 或安裝 <a href=\"https://tools.google.com/dlpage/gaoptout?hl=zh-TW\" target=\"_blank\" rel=\"noopener\">Google Analytics 停用外掛</a>，都不影響遊玩。</p>"
+            "<p>不想被 Cookie 認出來，可以清除 Cookie 或用無痕模式開啟，一樣能玩，只是成就和分數不會留下來。</p>"
             "<p>2026 年 12 月 23 日以前，這個網站放過 Google 廣告；SecTools.tw 旗下的其他網站現在也有。你的瀏覽器可能還留著它們的 Cookie，清除網站資料就會消失。</p>"])
         + _sec("存在你瀏覽器裡的東西", [
             "<p>為了記住你的進度，網站自己會用瀏覽器的 localStorage 存以下資料，<b>只存在你自己的裝置上</b>，不會上傳：</p>"

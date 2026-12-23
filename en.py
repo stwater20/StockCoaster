@@ -43,8 +43,19 @@ def shared():
     return pages | {f"{c}/" for c in NAMES}
 
 
+ACRONYMS = {"MSCI", "FTSE", "NYSE", "TAIEX", "NASDAQ", "TOPIX", "REIT", "TIPS"}
+
+
+def calm(s):
+    """官方英文簡稱常整串大寫（LUCKY CEMENT）。四個字母以下當縮寫留著，其餘改成一般寫法。"""
+    if s != s.upper():
+        return s
+    least = 4 if " " in s else 5
+    return re.sub(r"[A-Z]+", lambda m: m[0] if len(m[0]) < least or m[0] in ACRONYMS or not re.search("[AEIOUY]", m[0]) else m[0].capitalize(), s).replace("'S", "'s")
+
+
 def name(code, stocks=None):
-    return NAMES.get(code) or ((stocks or {}).get(code) or {}).get("en") or code
+    return NAMES.get(code) or calm(((stocks or {}).get(code) or {}).get("en") or "") or code
 
 
 def label(code, stocks=None):
@@ -347,7 +358,7 @@ def render_taiwan(site, stocks):
 def render_us(site, stocks):
     p = "../"
     faq = [("Can I ride a US stock that is not listed here?", "Yes. Go to the home page, switch to US and type the ticker. Most stocks and ETFs on the major US exchanges work."),
-           ("Are dividends included?", "The single-stock track shows prices without dividends, adjusted for splits. Head-to-head races and the return tables add dividends back."),
+           ("Are dividends included?", "The single-stock track shows prices without cash or stock dividends, adjusted for splits. Head-to-head races, the return tables and the DCA calculator add dividends back."),
            ("How often do US prices update?", "After every trading day, a few hours after the close. Periods longer than three years use weekly prices, which makes the track smoother.")]
     body = (f'<p class="cta"><a class="btn" href="{p}NVDA/">🎢 Start with NVIDIA</a></p>' + "".join(f"<h2>{_e(g)}</h2>" + _stock_cards(codes, stocks, p) for g, codes in GROUPS)
             + "<h2>Match-ups</h2>" + _list([(f"{p}vs/{x['slug']}/", f"{x['emoji']} {_e(pair_name(x, stocks))}") for x in PAIRS if any(us.is_us(c) for c in x["codes"])], "links") + "<h2>FAQ</h2>" + _qa(faq, "h3"))

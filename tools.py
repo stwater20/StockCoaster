@@ -81,8 +81,8 @@ def render_dca(site, stocks, lang):
     if "0050" in content.SNAPS:
         g = dca(prices.adjusted(content.SNAPS["0050"]), 10, 5000)
         if g:
-            lead = T(f"<p>先看一個例子：每個月 5,000 元買 0050，連續 10 年，總共投入 {g['paid']:,.0f} 元，到 {last} 變成 <b>{g['value']:,.0f} 元</b>，年化報酬 {g['irr'] * 100:.1f}%。這是已經發生的過去，不代表接下來 10 年也會這樣。</p>",
-                     f"<p>One example: NT$5,000 a month into the Taiwan 50 ETF (0050) for ten years adds up to NT${g['paid']:,.0f} invested. By {last} it was worth <b>NT${g['value']:,.0f}</b>, or {g['irr'] * 100:.1f}% a year. That is what happened in the past. The next ten years may look nothing like it.</p>")
+            lead = T(f"<p>先看一個例子：每個月 5,000 元買 0050，連續 10 年，總共投入 {g['paid']:,.0f} 元，到 {last} 變成<b>大約 {g['value'] / 1e4:,.0f} 萬元</b>，年化報酬 {g['irr'] * 100:.1f}%。這是已經發生的過去，不代表接下來 10 年也會這樣。</p>",
+                     f"<p>One example: NT$5,000 a month into the Taiwan 50 ETF (0050) for ten years adds up to NT${g['paid']:,.0f} invested. By {last} it was worth <b>about NT${round(g['value'], -3):,.0f}</b>, or {g['irr'] * 100:.1f}% a year. That is what happened in the past. The next ten years may look nothing like it.</p>")
     chips = "".join(f'<button type="button" data-code="{c}"{" class=on" if c == T("0050", "VOO") else ""}>{_e(T(content._name(c, stocks) if not c.startswith("00") and not us.is_us(c) else c, en._short(c, stocks)))}</button>' for c in DCA_CODES)
     years = "".join(f'<button type="button" data-years="{y}"{" class=on" if y == 10 else ""}>{T(f"{y} 年", f"{y} yr")}</button>' for y in (1, 3, 5, 10))
     form = f"""<section class="tool" id="dca">

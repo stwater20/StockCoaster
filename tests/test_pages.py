@@ -116,6 +116,13 @@ class PagesTest(unittest.TestCase):
         self.assertRegex((self.out / "dca.js").read_text(encoding="utf-8"), r"from '\./data\.js\?v=")
 
 
+class NamesTest(unittest.TestCase):
+    def test_shouting_names_are_calmed(self):
+        for raw, want in (("LUCKY CEMENT", "Lucky Cement"), ("YAGEO", "Yageo"), ("TCC", "TCC"), ("PEC", "PEC"), ("CAPITAL MSCI ETF", "Capital MSCI ETF"),
+                          ("SHEN'S ART", "Shen's ART"), ("Uni-President", "Uni-President"), ("", "")):
+            self.assertEqual(en.calm(raw), want)
+
+
 class ToolsTest(unittest.TestCase):
     def test_limits_official_example(self):
         self.assertEqual(tools.limits(40.60), (44.65, 36.55))

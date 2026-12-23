@@ -9,8 +9,8 @@ import os
 import re
 import time
 import urllib.parse
-import urllib.request
 
+import official
 import us
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -18,7 +18,7 @@ PUBLIC = os.path.join(ROOT, "public")
 CACHE = os.path.join(ROOT, ".cache", "stocks.json")
 SITE_DEFAULT = "https://stockcoaster.sectools.tw/"
 SECTOOLS = "https://sectools.tw/tools?utm_source=stockcoaster&utm_medium=referral"
-CODE_RE = re.compile(r"^(\d{4}|00\d{2,4}[A-Z]?)$")
+CODE_RE = official.CODE_RE
 
 KNOWN = {
     "2330": "台積電", "0050": "元大台灣50", "2317": "鴻海", "2454": "聯發科", "2603": "長榮", "2382": "廣達",
@@ -41,27 +41,13 @@ def label(name, code):
     return name if name == code else f"{name}（{code}）"
 
 
-def fetch_stocks():
-    """從 FinMind 抓全部上市櫃股票與 ETF（代號、名稱、產業）。"""
-    req = urllib.request.Request("https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockInfo",
-                                 headers={"User-Agent": "StockCoaster-build"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        data = json.loads(r.read().decode("utf-8"))["data"]
-    out = {}
-    for row in data:
-        code = row["stock_id"]
-        if row.get("type") in MARKET and CODE_RE.match(code):
-            out[code] = {"name": row["stock_name"], "industry": row.get("industry_category") or "", "market": row["type"]}
-    return out
-
-
 def load_stocks(refresh=False):
     if not refresh and os.path.exists(CACHE):
         with open(CACHE, encoding="utf-8") as f:
             return json.load(f)
     for attempt in range(3 if refresh else 1):
         try:
-            stocks = fetch_stocks()
+            stocks = official.stocks()
             if len(stocks) < 1500:
                 raise ValueError(f"股票清單只有 {len(stocks)} 檔，不太對")
             os.makedirs(os.path.dirname(CACHE), exist_ok=True)

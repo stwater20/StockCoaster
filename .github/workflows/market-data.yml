@@ -1,0 +1,50 @@
+name: Save official closing prices
+
+# 官方開放資料只有最新一天，漏掉就補不回來，所以每個交易日排三次；內容一樣就不會多一筆紀錄。
+on:
+  schedule:
+    - cron: "10 10 * * 1-5" # 18:10（台北）
+    - cron: "40 13 * * 1-5" # 21:40
+    - cron: "20 23 * * 1-5" # 隔天 07:20
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: market-data
+  cancel-in-progress: false
+
+jobs:
+  save:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Open the market-data branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch --depth 1 origin market-data; then
+            git worktree add -B market-data ../market-data FETCH_HEAD
+          else
+            git worktree add --orphan -b market-data ../market-data
+          fi
+      - name: Fetch
+        id: fetch
+        continue-on-error: true # 有一個來源失敗時，先把抓到的存起來，最後再回報失敗
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT }} # 美國證管會要求自動程式標明聯絡身分；沒設定就只抓台股
+        run: python3 official.py ../market-data
+      - name: Save
+        run: |
+          cp official-data-readme.md ../market-data/README.md
+          cd ../market-data
+          git add -A
+          git diff --cached --quiet || { git commit -qm "收盤資料 $(TZ=Asia/Taipei date +%F)"; git push origin market-data; }
+      - name: Report failure
+        if: steps.fetch.outcome == 'failure'
+        run: exit 1

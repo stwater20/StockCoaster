@@ -43,6 +43,9 @@ Pages 上沒有 Python 代理，前端會改用 FinMind 公開 API（支援 CORS
 
 > FinMind 條款不允許公開散布原始資料（所有方案都一樣），所以**不要把股價存成網站檔案或放進 git**。建置時抓的股價只留在 `.cache/prices/`，網站上只放算出來的報酬表。
 
+**正在換掉 FinMind**：台股清單已改用證交所、櫃買中心的開放資料（`official.py`，可商用、可再散布）。每日收盤由 `market-data.yml` 存到 `market-data` 分支累積；歷史股價補齊後，走勢也會改用這份資料。
+
+- repo secret `SEC_CONTACT`（選填）：設定後會一併抓美國證管會的美股收盤價，對方要求標明「名稱 + 聯絡信箱」
 - repo secret `FINMIND_TOKEN`（選填）：提高建置時的查詢上限
 - `python3 build.py --prices`：連同歷年含息報酬表一起建置（`prices.py`，週一到週六 18:40 自動跑）
 - 美股清單、名場面、PK、主題都在 `us.py`。美股用 FinMind 的 `USStockPrice`（已還原分割，`Adj_Close` 含股利），沒有漲跌停，所以不做分割推測

@@ -96,5 +96,24 @@
 "OpeningReferencePrice": "39.30",
 "SecuritiesCompanyCode": "6123",
 "StockDividendPlusCashDividend": "1.000000"
+},
+"20261224 6231": {
+"AllocatedForPublicUnderwriting": "200000",
+"CashCapitalIncreaseShares": "2000000",
+"ClosePriceBeforeExRightsDiviend": "285.00",
+"CompanyName": "系微",
+"DividendDeductedQuote": "285.00",
+"ExRightsDiviend": "除權",
+"ExRightsDiviendQuote": "279.67",
+"LimitDown": "252.00",
+"LimitUp": "313.50",
+"OpeningReferencePrice": "285.00",
+"SecuritiesCompanyCode": "6231",
+"StockDividend": "5.330291",
+"StockDividendPlusCashDividend": "5.330291",
+"SubscribedByEmployees": "200000",
+"SubscribedByExistingShareholders": "1600000",
+"SubscribedProRataThousandShares": "35.04760977",
+"SubscriptionPricePerShare": "158.00"
 }
 }

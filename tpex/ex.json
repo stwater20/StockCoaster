@@ -115,5 +115,38 @@
 "SubscribedByExistingShareholders": "1600000",
 "SubscribedProRataThousandShares": "35.04760977",
 "SubscriptionPricePerShare": "158.00"
+},
+"20261228 6629": {
+"CashDivdend": "4.79945863",
+"CashDividend": "4.799459",
+"ClosePriceBeforeExRightsDiviend": "102.00",
+"CompanyName": "泰金-KY",
+"DividendDeductedQuote": "97.20",
+"ExRightsDiviend": "除息",
+"ExRightsDiviendQuote": "97.20",
+"LimitDown": "87.50",
+"LimitUp": "106.50",
+"OpeningReferencePrice": "97.20",
+"SecuritiesCompanyCode": "6629",
+"StockDividendPlusCashDividend": "4.799459"
+},
+"20261228 7728": {
+"AllocatedForPublicUnderwriting": "100000",
+"CashCapitalIncreaseShares": "1000000",
+"ClosePriceBeforeExRightsDiviend": "413.50",
+"CompanyName": "光焱科技",
+"DividendDeductedQuote": "413.50",
+"ExRightsDiviend": "除權",
+"ExRightsDiviendQuote": "405.93",
+"LimitDown": "365.50",
+"LimitUp": "454.50",
+"OpeningReferencePrice": "413.50",
+"SecuritiesCompanyCode": "7728",
+"StockDividend": "7.570391",
+"StockDividendPlusCashDividend": "7.570391",
+"SubscribedByEmployees": "100000",
+"SubscribedByExistingShareholders": "800000",
+"SubscribedProRataThousandShares": "57.17299139",
+"SubscriptionPricePerShare": "300.00"
 }
 }

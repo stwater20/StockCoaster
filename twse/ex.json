@@ -116,7 +116,7 @@
 "SharesOffered": "3900000.00",
 "SharesholderOwner": "31200000.00",
 "StockHoldingRatio": "234.42078530",
-"SubscriptionPricePerShare": "尚未公告",
+"SubscriptionPricePerShare": "22.0000",
 "SubscriptionRatio": "0.29302598"
 },
 "20270104 00406A": {
@@ -186,5 +186,16 @@
 "Code": "00940",
 "Exdividend": "息",
 "Name": "元大台灣價值高息"
+},
+"20270119 2025": {
+"Code": "2025",
+"Exdividend": "權",
+"Name": "千興",
+"SharesEmpOwner": "6000000.00",
+"SharesOffered": "4000000.00",
+"SharesholderOwner": "30000000.00",
+"StockHoldingRatio": "173.75134292",
+"SubscriptionPricePerShare": "尚未公告",
+"SubscriptionRatio": "0.23166845"
 }
 }

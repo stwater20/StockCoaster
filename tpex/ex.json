@@ -148,5 +148,38 @@
 "SubscribedByExistingShareholders": "800000",
 "SubscribedProRataThousandShares": "57.17299139",
 "SubscriptionPricePerShare": "300.00"
+},
+"20261229 4556": {
+"AllocatedForPublicUnderwriting": "300000",
+"CashCapitalIncreaseShares": "3000000",
+"ClosePriceBeforeExRightsDiviend": "93.60",
+"CompanyName": "旭然",
+"DividendDeductedQuote": "93.60",
+"ExRightsDiviend": "除權",
+"ExRightsDiviendQuote": "92.50",
+"LimitDown": "83.30",
+"LimitUp": "102.50",
+"OpeningReferencePrice": "93.60",
+"SecuritiesCompanyCode": "4556",
+"StockDividend": "1.099269",
+"StockDividendPlusCashDividend": "1.099269",
+"SubscribedByEmployees": "300000",
+"SubscribedByExistingShareholders": "2400000",
+"SubscribedProRataThousandShares": "56.73377958",
+"SubscriptionPricePerShare": "77.00"
+},
+"20261229 6488": {
+"CashDivdend": "6.00000000",
+"CashDividend": "6.000000",
+"ClosePriceBeforeExRightsDiviend": "532.00",
+"CompanyName": "環球晶",
+"DividendDeductedQuote": "526.00",
+"ExRightsDiviend": "除息",
+"ExRightsDiviendQuote": "526.00",
+"LimitDown": "473.50",
+"LimitUp": "578.00",
+"OpeningReferencePrice": "526.00",
+"SecuritiesCompanyCode": "6488",
+"StockDividendPlusCashDividend": "6.000000"
 }
 }

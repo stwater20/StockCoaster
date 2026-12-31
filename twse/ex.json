@@ -120,16 +120,19 @@
 "SubscriptionRatio": "0.29302598"
 },
 "20270104 00406A": {
+"CashDividend": "0.138000",
 "Code": "00406A",
 "Exdividend": "息",
 "Name": "主動中信台灣收益"
 },
 "20270104 00939": {
+"CashDividend": "0.150000",
 "Code": "00939",
 "Exdividend": "息",
 "Name": "統一台灣高息動能"
 },
 "20270104 00984D": {
+"CashDividend": "0.085000",
 "Code": "00984D",
 "Exdividend": "息",
 "Name": "主動聯博全球非投"

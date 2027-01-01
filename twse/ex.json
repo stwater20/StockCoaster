@@ -190,11 +190,26 @@
 "Exdividend": "息",
 "Name": "元大台灣價值高息"
 },
+"20270115 00401A": {
+"Code": "00401A",
+"Exdividend": "息",
+"Name": "主動摩根台灣鑫收"
+},
 "20270118 6931": {
 "CashDividend": "0.120000",
 "Code": "6931",
 "Exdividend": "息",
 "Name": "青松健康"
+},
+"20270119 00927": {
+"Code": "00927",
+"Exdividend": "息",
+"Name": "群益半導體收益"
+},
+"20270119 00944": {
+"Code": "00944",
+"Exdividend": "息",
+"Name": "野村趨勢動能高息"
 },
 "20270119 2025": {
 "Code": "2025",
@@ -206,5 +221,10 @@
 "StockHoldingRatio": "173.75134292",
 "SubscriptionPricePerShare": "尚未公告",
 "SubscriptionRatio": "0.23166845"
+},
+"20270122 0056": {
+"Code": "0056",
+"Exdividend": "息",
+"Name": "元大高股息"
 }
 }
